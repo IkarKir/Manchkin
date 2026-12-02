@@ -3,30 +3,65 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Манчкін Трекер v3.0.1</title>
+    <title>Манчкін Трекер v4.0.1</title>
+
+    <!-- PWA & Favicon Meta Tags -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Манчкін">
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+    <link rel="shortcut icon" href="./icon-512.png">
+    <link rel="apple-touch-icon" href="./icon-512.png">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Iconify Web Component (Lucide + Game-Icons) -->
+    <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
     <!-- Google Font: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
     <style>
         body {
             font-family: "Inter", system-ui, -apple-system, sans-serif;
-            background-color: #09090b;
+            background-color: #0b0f19;
             background-image:
-                radial-gradient(circle at 15% 0%, rgba(245, 158, 11, 0.08), transparent 45%),
-                radial-gradient(circle at 85% 100%, rgba(168, 85, 247, 0.08), transparent 45%);
-            color: #f4f4f5;
+                radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.08), transparent 42%),
+                radial-gradient(circle at 88% 100%, rgba(168, 85, 247, 0.09), transparent 45%);
+            color: #f1f5f9;
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
             overflow-x: hidden;
         }
 
-        @keyframes winnerGlow {
-            0%, 100% { box-shadow: 0 0 18px rgba(245, 158, 11, 0.35); }
-            50% { box-shadow: 0 0 34px rgba(245, 158, 11, 0.65); }
+        iconify-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            vertical-align: middle;
         }
+
+        .rpg-card {
+            background-color: #131a2a;
+            border-color: rgba(148, 163, 184, 0.14);
+        }
+
+        .rpg-surface {
+            background-color: #0d121f;
+            border-color: rgba(148, 163, 184, 0.12);
+        }
+
+        @keyframes winnerGlow {
+            0%, 100% { box-shadow: 0 0 18px rgba(245, 158, 11, 0.32); }
+            50% { box-shadow: 0 0 36px rgba(245, 158, 11, 0.65); }
+        }
+
         .winner-card {
             animation: winnerGlow 2.4s ease-in-out infinite;
             border-color: #f59e0b !important;
@@ -35,8 +70,15 @@
         .drawer-closed { transform: translateX(100%); }
         .drawer-open { transform: translateX(0); }
 
+        #qr-code-container img,
+        #qr-code-container canvas {
+            display: block;
+            margin: 0 auto;
+            border-radius: 0.5rem;
+        }
+
         ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -78,16 +120,19 @@
     <!-- ========================================== -->
     <!-- CONNECTION / LOADING SCREEN                -->
     <!-- ========================================== -->
-    <div id="loading-screen" class="fixed inset-0 z-50 bg-zinc-950 flex flex-col items-center justify-center p-6">
+    <div id="loading-screen" class="fixed inset-0 z-50 bg-[#0b0d14] flex flex-col items-center justify-center p-6">
         <div id="loading-spinner" class="w-12 h-12 border-4 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mb-4"></div>
-        <p id="loading-status" class="text-zinc-300 text-sm font-semibold text-center">Ініціалізація...</p>
+        <p id="loading-status" class="text-slate-300 text-sm font-semibold text-center">Ініціалізація...</p>
 
-        <div id="loading-error-box" class="hidden w-full max-w-md bg-zinc-900 border border-red-500/50 rounded-3xl p-5 text-center mt-2 shadow-2xl">
-            <div class="text-3xl mb-2">⚠️</div>
+        <div id="loading-error-box" class="hidden w-full max-w-md rpg-card border border-red-500/50 rounded-3xl p-5 text-center mt-2 shadow-2xl">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400">
+                <iconify-icon icon="lucide:alert-triangle" width="26" height="26"></iconify-icon>
+            </div>
             <h2 id="loading-error-title" class="text-red-400 font-black text-lg mb-2">Помилка підключення</h2>
             <pre id="loading-error-details" class="text-left text-xs text-red-300 bg-red-950/40 border border-red-500/30 rounded-2xl p-3 mb-4 whitespace-pre-wrap break-words font-mono"></pre>
-            <button type="button" onclick="window.location.reload()" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer">
-                🔄 Спробувати ще раз
+            <button type="button" onclick="window.location.reload()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+                <iconify-icon icon="lucide:rotate-ccw" width="18" height="18"></iconify-icon>
+                <span>Спробувати ще раз</span>
             </button>
         </div>
     </div>
@@ -96,71 +141,99 @@
     <!-- LOBBY SCREEN (CREATE / JOIN ROOM)          -->
     <!-- ========================================== -->
     <main id="lobby-screen" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
-        <div class="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-5 sm:p-7 shadow-2xl">
+        <div class="w-full max-w-md rpg-card border rounded-3xl p-5 sm:p-7 shadow-2xl">
             <!-- Header -->
-            <div class="flex items-center gap-3 mb-5">
-                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-2xl shrink-0">
-                    ⚔️
-                </div>
-                <div>
-                    <h1 class="text-2xl font-black tracking-tight leading-none text-zinc-100">Манчкін Трекер</h1>
-                    <p class="text-zinc-400 text-xs font-medium mt-1">Жива синхронізація партії • v3.0.1</p>
+            <div class="flex items-center justify-between gap-3 mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
+                        <iconify-icon icon="game-icons:horned-helm" width="28" height="28"></iconify-icon>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-black tracking-tight leading-none text-slate-100">Манчкін Трекер</h1>
+                        <p class="text-slate-400 text-xs font-medium mt-1">Жива синхронізація партії • v4.0.1</p>
+                    </div>
                 </div>
             </div>
 
+            <!-- PWA Install Button (shown when beforeinstallprompt fires) -->
+            <button id="pwa-install-btn" type="button" class="hidden w-full mb-4 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-300 font-extrabold py-2.5 px-4 rounded-2xl text-sm transition active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2">
+                <iconify-icon icon="lucide:download" width="18" height="18"></iconify-icon>
+                <span>Встановити додаток</span>
+            </button>
+
             <!-- Player Name -->
             <div class="mb-4">
-                <label for="player-name-input" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Твоє ім'я</label>
+                <label for="player-name-input" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Твоє ім'я</label>
                 <input
                     id="player-name-input"
                     type="text"
                     maxlength="20"
                     placeholder="Наприклад, Ікар"
                     autocomplete="off"
-                    class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-2xl px-4 py-3 text-base font-semibold text-zinc-100 placeholder-zinc-600 outline-none transition"
+                    class="w-full rpg-surface border focus:border-amber-500 rounded-2xl px-4 py-3 text-base font-semibold text-slate-100 placeholder-slate-600 outline-none transition"
                 >
             </div>
 
-            <!-- Avatar Picker (30 emojis) -->
+            <!-- Avatar Picker (30 RPG Icons) -->
             <div class="mb-4">
-                <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Аватарка</label>
-                <div id="lobby-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-32 overflow-y-auto p-1.5 bg-zinc-950 border border-zinc-800 rounded-2xl"></div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">RPG-аватарка</label>
+                <div id="lobby-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-2 rpg-surface border rounded-2xl"></div>
             </div>
 
             <!-- Color Picker (14 vibrant colors) -->
-            <div class="mb-5">
-                <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Колір картки</label>
-                <div id="lobby-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2 bg-zinc-950 border border-zinc-800 rounded-2xl"></div>
+            <div class="mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Колір картки</label>
+                <div id="lobby-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2.5 rpg-surface border rounded-2xl"></div>
+            </div>
+
+            <!-- Win Level Selector (10 or 20) -->
+            <div class="mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Переможний рівень</label>
+                <div class="grid grid-cols-2 gap-2 p-1 rpg-surface border rounded-2xl">
+                    <button id="win-level-10-btn" type="button" class="py-2 rounded-xl text-xs font-extrabold transition cursor-pointer bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5">
+                        <iconify-icon icon="lucide:crown" width="15" height="15"></iconify-icon>
+                        <span>Класика (10)</span>
+                    </button>
+                    <button id="win-level-20-btn" type="button" class="py-2 rounded-xl text-xs font-extrabold transition cursor-pointer text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5">
+                        <iconify-icon icon="lucide:swords" width="15" height="15"></iconify-icon>
+                        <span>Епічний (20)</span>
+                    </button>
+                </div>
             </div>
 
             <!-- DLC Selector -->
-            <div class="mb-5 bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
+            <div class="mb-5 rpg-surface border rounded-2xl p-3.5">
                 <div class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5 flex items-center gap-1.5">
-                    <span>📦</span><span>Які версії на столі?</span>
+                    <iconify-icon icon="lucide:sparkles" width="15" height="15"></iconify-icon>
+                    <span>Які версії на столі?</span>
                 </div>
                 <div class="space-y-2.5">
                     <!-- Base (Checked & Locked) -->
-                    <label class="flex items-center justify-between gap-2 text-sm text-zinc-200 cursor-not-allowed opacity-90">
+                    <label class="flex items-center justify-between gap-2 text-sm text-slate-200 cursor-not-allowed opacity-90">
                         <span class="flex items-center gap-2.5">
                             <input type="checkbox" checked disabled class="w-4 h-4 accent-amber-500 rounded cursor-not-allowed">
                             <span class="font-bold">База (Класичний Манчкін)</span>
                         </span>
-                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400">Обов'язково</span>
+                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Обов'язково</span>
                     </label>
 
                     <!-- DLC 2 -->
-                    <label class="flex items-start justify-between gap-2 text-sm text-zinc-200 cursor-pointer">
+                    <label class="flex items-start justify-between gap-2 text-sm text-slate-200 cursor-pointer">
                         <span class="flex items-start gap-2.5">
                             <input id="dlc2-checkbox" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-amber-500 rounded cursor-pointer">
                             <span>
                                 <span class="font-bold block leading-tight">Манчкін 2: Скажена Сокира</span>
-                                <span class="text-xs text-zinc-400">відкриває расу 👹 Орк</span>
+                                <span class="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                                    <span>відкриває расу</span>
+                                    <iconify-icon icon="game-icons:orc-head" width="14" height="14" style="color:#84cc16;"></iconify-icon>
+                                    <span class="text-lime-400 font-semibold">Орк</span>
+                                </span>
                             </span>
                         </span>
                     </label>
 
                     <!-- DLC 3 (Disabled / In Development) -->
-                    <label class="flex items-center justify-between gap-2 text-sm text-zinc-500 cursor-not-allowed opacity-60">
+                    <label class="flex items-center justify-between gap-2 text-sm text-slate-500 cursor-not-allowed opacity-60">
                         <span class="flex items-center gap-2.5">
                             <input type="checkbox" disabled class="w-4 h-4 rounded cursor-not-allowed">
                             <span class="font-semibold">Манчкін 3: Кліричні огріхи</span>
@@ -174,14 +247,15 @@
             <div id="lobby-error" class="hidden mb-4 bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-bold px-3.5 py-2.5 rounded-xl"></div>
 
             <!-- Create Room Button -->
-            <button id="create-room-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3.5 rounded-2xl text-base transition active:scale-[0.98] cursor-pointer mb-4 shadow-lg shadow-amber-500/15">
-                ➕ Створити кімнату
+            <button id="create-room-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-2xl text-base transition active:scale-[0.98] cursor-pointer mb-4 shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2">
+                <iconify-icon icon="lucide:plus" width="20" height="20"></iconify-icon>
+                <span>Створити кімнату</span>
             </button>
 
             <div class="relative flex items-center justify-center my-4">
-                <div class="border-t border-zinc-800 w-full"></div>
-                <span class="px-3 text-xs font-bold uppercase text-zinc-500 bg-zinc-900 shrink-0">або приєднатися</span>
-                <div class="border-t border-zinc-800 w-full"></div>
+                <div class="border-t border-slate-800 w-full"></div>
+                <span class="px-3 text-xs font-bold uppercase text-slate-500 bg-[#141824] shrink-0">або приєднатися</span>
+                <div class="border-t border-slate-800 w-full"></div>
             </div>
 
             <!-- Join Room -->
@@ -192,17 +266,17 @@
                     maxlength="4"
                     placeholder="КОД"
                     autocomplete="off"
-                    class="flex-1 bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-2xl px-4 py-3 text-center font-mono font-black text-lg tracking-widest uppercase text-amber-400 placeholder-zinc-600 outline-none transition"
+                    class="flex-1 rpg-surface border focus:border-amber-500 rounded-2xl px-4 py-3 text-center font-mono font-black text-lg tracking-widest uppercase text-amber-400 placeholder-slate-600 outline-none transition"
                 >
-                <button id="join-room-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-extrabold px-5 py-3 rounded-2xl transition active:scale-95 cursor-pointer">
+                <button id="join-room-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-extrabold px-5 py-3 rounded-2xl transition active:scale-95 cursor-pointer">
                     Увійти
                 </button>
             </div>
         </div>
 
         <footer class="mt-6 text-center">
-            <span class="inline-block bg-zinc-900 border border-zinc-800 px-3.5 py-1 rounded-full text-[11px] font-bold text-zinc-500">
-                Манчкін Трекер v3.0.1
+            <span class="inline-block rpg-card border px-3.5 py-1 rounded-full text-[11px] font-bold text-slate-500">
+                Манчкін Трекер v4.0.1
             </span>
         </footer>
     </main>
@@ -212,26 +286,27 @@
     <!-- ========================================== -->
     <div id="room-screen" class="hidden flex-1 flex flex-col">
         <!-- Sticky Top Header -->
-        <header class="sticky top-0 z-30 bg-zinc-950/90 border-b border-zinc-800 backdrop-blur-md">
+        <header class="sticky top-0 z-30 bg-[#0b0d14]/90 border-b border-slate-800/80 backdrop-blur-md">
             <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <!-- Left: Clickable Room Code (opens QR Modal), Online, Host & DLC Badges -->
+                <!-- Left: Clickable Room Code (QR), Online, Host & DLC Badges -->
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <button id="open-qr-btn" type="button" title="Відкрити QR-код та запрошення" class="bg-zinc-900 hover:border-amber-500 border border-zinc-800 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <span class="text-xs text-zinc-400 font-bold hidden sm:inline">Кімната</span>
+                    <button id="open-qr-btn" type="button" title="Відкрити QR-код та запрошення" class="rpg-card hover:border-amber-500/60 border px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <span class="text-xs text-slate-400 font-bold hidden sm:inline">Кімната</span>
                         <span id="display-room-code" class="font-mono font-black text-sm sm:text-base tracking-widest text-amber-400">----</span>
-                        <span class="text-xs">📱</span>
+                        <iconify-icon icon="lucide:qr-code" width="16" height="16" class="text-slate-300"></iconify-icon>
                     </button>
 
-                    <button id="open-online-btn" type="button" title="Хто зараз онлайн" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                    <button id="open-online-btn" type="button" title="Хто зараз онлайн" class="rpg-card hover:bg-slate-800/80 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
                         <span class="relative flex h-2.5 w-2.5">
                             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                             <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                         </span>
-                        <span id="online-count" class="tabular-nums text-zinc-100">1</span>
+                        <span id="online-count" class="tabular-nums text-slate-100">1</span>
                     </button>
 
-                    <span id="host-badge" class="hidden bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black px-2.5 py-1 rounded-xl">
-                        👑 Хост
+                    <span id="host-badge" class="hidden bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black px-2.5 py-1 rounded-xl inline-flex items-center gap-1">
+                        <iconify-icon icon="lucide:crown" width="13" height="13"></iconify-icon>
+                        <span>Хост</span>
                     </span>
 
                     <div id="dlc-badges" class="flex items-center gap-1 flex-wrap"></div>
@@ -239,20 +314,23 @@
 
                 <!-- Right: Tools (Табло, Правила, Хроніка, Вихід) -->
                 <div class="flex items-center gap-1.5 sm:gap-2">
-                    <button id="open-scoreboard-btn" type="button" title="Загальне табло для столу" class="bg-zinc-900 hover:bg-zinc-800 hover:border-amber-500/50 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                        📺 <span class="hidden sm:inline">Табло</span>
+                    <button id="open-scoreboard-btn" type="button" title="Загальне табло для столу" class="rpg-card hover:border-amber-500/50 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <iconify-icon icon="lucide:tv" width="16" height="16" class="text-amber-400"></iconify-icon>
+                        <span class="hidden sm:inline">Табло</span>
                     </button>
 
-                    <button id="open-rules-btn" type="button" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                        ❓ <span class="hidden sm:inline">Правила</span>
+                    <button id="open-rules-btn" type="button" title="Пам'ятка манчкіна" class="rpg-card hover:border-slate-600 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <iconify-icon icon="lucide:book-open" width="16" height="16" class="text-sky-400"></iconify-icon>
+                        <span class="hidden sm:inline">Правила</span>
                     </button>
 
-                    <button id="open-log-btn" type="button" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                        📜 <span class="hidden sm:inline">Хроніка</span>
+                    <button id="open-log-btn" type="button" title="Хроніка ганьби" class="rpg-card hover:border-slate-600 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <iconify-icon icon="lucide:scroll-text" width="16" height="16" class="text-purple-400"></iconify-icon>
+                        <span class="hidden sm:inline">Хроніка</span>
                     </button>
 
-                    <button id="leave-room-btn" type="button" title="Вийти з кімнати" class="bg-zinc-900 hover:bg-red-950/60 hover:border-red-500/40 hover:text-red-400 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                        🚪
+                    <button id="leave-room-btn" type="button" title="Вийти з кімнати" class="rpg-card hover:bg-red-950/60 hover:border-red-500/40 hover:text-red-400 border px-2.5 py-1.5 rounded-xl text-slate-400 flex items-center justify-center transition active:scale-95 cursor-pointer">
+                        <iconify-icon icon="lucide:log-out" width="16" height="16"></iconify-icon>
                     </button>
                 </div>
             </div>
@@ -260,12 +338,14 @@
 
         <!-- Action Bar -->
         <div class="max-w-7xl w-full mx-auto px-3 sm:px-5 pt-3.5 flex items-center justify-between gap-2 flex-wrap">
-            <button id="add-player-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl transition active:scale-95 cursor-pointer shadow-md shadow-amber-500/10">
-                ➕ Додати персонажа
+            <button id="add-player-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm px-4 py-2.5 rounded-xl transition active:scale-95 cursor-pointer shadow-md shadow-amber-500/15 flex items-center gap-1.5">
+                <iconify-icon icon="lucide:plus" width="17" height="17"></iconify-icon>
+                <span>Додати персонажа</span>
             </button>
 
-            <button id="new-game-btn" type="button" class="hidden bg-zinc-900 hover:bg-zinc-800 hover:border-amber-500/50 border border-zinc-800 text-amber-400 font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition active:scale-95 cursor-pointer">
-                🔄 Нова гра
+            <button id="new-game-btn" type="button" class="hidden rpg-card hover:border-amber-500/50 border text-amber-400 font-bold text-xs sm:text-sm px-3.5 py-2.5 rounded-xl transition active:scale-95 cursor-pointer flex items-center gap-1.5">
+                <iconify-icon icon="lucide:rotate-ccw" width="16" height="16"></iconify-icon>
+                <span>Нова гра</span>
             </button>
         </div>
 
@@ -275,18 +355,21 @@
 
             <!-- Empty State -->
             <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-16 px-4">
-                <div class="text-5xl mb-3">🎲</div>
+                <div class="w-16 h-16 rounded-3xl rpg-card border flex items-center justify-center text-amber-400 mb-3">
+                    <iconify-icon icon="game-icons:dice-twenty-faces-twenty" width="36" height="36"></iconify-icon>
+                </div>
                 <h2 class="text-xl font-black mb-1">У кімнаті поки порожньо</h2>
-                <p class="text-zinc-400 text-sm mb-5">Створи першого персонажа, щоб почати партію</p>
-                <button id="empty-add-player-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black px-6 py-3 rounded-2xl transition active:scale-95 cursor-pointer">
-                    ➕ Додати персонажа
+                <p class="text-slate-400 text-sm mb-5">Створи першого персонажа, щоб почати партію</p>
+                <button id="empty-add-player-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-6 py-3 rounded-2xl transition active:scale-95 cursor-pointer flex items-center gap-2">
+                    <iconify-icon icon="lucide:plus" width="18" height="18"></iconify-icon>
+                    <span>Додати персонажа</span>
                 </button>
             </div>
         </main>
 
         <footer class="py-4 text-center">
-            <span class="inline-block bg-zinc-900 border border-zinc-800 px-3.5 py-1 rounded-full text-[11px] font-bold text-zinc-500">
-                Манчкін Трекер v3.0.1
+            <span class="inline-block rpg-card border px-3.5 py-1 rounded-full text-[11px] font-bold text-slate-500">
+                Манчкін Трекер v4.0.1
             </span>
         </footer>
     </div>
@@ -295,29 +378,29 @@
     <!-- MODAL: QR CODE & INVITE                    -->
     <!-- ========================================== -->
     <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-6 text-center shadow-2xl">
+        <div class="w-full max-w-sm rpg-card border rounded-3xl p-6 text-center shadow-2xl">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-lg font-black flex items-center gap-2">📱 Запросити в кімнату</h2>
-                <button id="close-qr-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <h2 class="text-lg font-black flex items-center gap-2">
+                    <iconify-icon icon="lucide:qr-code" width="20" height="20" class="text-amber-400"></iconify-icon>
+                    <span>Запросити в кімнату</span>
+                </h2>
+                <button id="close-qr-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                </button>
             </div>
 
             <div class="bg-white p-3.5 rounded-2xl inline-block mb-4 shadow-lg">
-                <img
-                    id="qr-code-img"
-                    src=""
-                    alt="QR-код кімнати"
-                    class="w-56 h-56 block rounded-lg"
-                    onerror="this.src='https://placehold.co/240x240/18181b/f59e0b?text=QR+Error'"
-                >
+                <div id="qr-code-container" class="w-[220px] h-[220px] flex items-center justify-center"></div>
             </div>
 
             <div class="mb-4">
-                <div class="text-xs font-bold uppercase tracking-wider text-zinc-400">Код кімнати</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Код кімнати</div>
                 <div id="qr-modal-code" class="font-mono font-black text-3xl tracking-[0.25em] text-amber-400 mt-0.5">----</div>
             </div>
 
-            <button id="qr-copy-link-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3.5 rounded-2xl transition active:scale-95 cursor-pointer">
-                📋 Скопіювати посилання
+            <button id="qr-copy-link-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-2xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+                <iconify-icon icon="lucide:copy" width="18" height="18"></iconify-icon>
+                <span>Скопіювати посилання</span>
             </button>
         </div>
     </div>
@@ -325,17 +408,20 @@
     <!-- ========================================== -->
     <!-- MODAL: ЗАГАЛЬНЕ ТАБЛО (SCOREBOARD)         -->
     <!-- ========================================== -->
-    <div id="scoreboard-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/95 backdrop-blur-md flex flex-col p-3 sm:p-6">
+    <div id="scoreboard-modal" class="hidden fixed inset-0 z-50 bg-[#0b0d14]/95 backdrop-blur-md flex flex-col p-3 sm:p-6">
         <div class="max-w-6xl w-full mx-auto flex items-center justify-between gap-3 mb-4 shrink-0">
-            <div class="flex items-center gap-2.5">
-                <span class="text-2xl sm:text-3xl">📺</span>
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
+                    <iconify-icon icon="lucide:tv" width="22" height="22"></iconify-icon>
+                </div>
                 <div>
                     <h2 class="text-xl sm:text-2xl font-black tracking-tight leading-none">Загальне табло</h2>
-                    <p class="text-xs text-zinc-400 font-semibold mt-1">Кімната <span id="scoreboard-room-code" class="font-mono text-amber-400 font-black">----</span> • Сортування за рівнем та силою</p>
+                    <p class="text-xs text-slate-400 font-semibold mt-1">Кімната <span id="scoreboard-room-code" class="font-mono text-amber-400 font-black">----</span> • Сортування за рівнем та силою</p>
                 </div>
             </div>
-            <button id="close-scoreboard-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer transition active:scale-95">
-                ✕ Закрити
+            <button id="close-scoreboard-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer transition active:scale-95 flex items-center gap-1.5">
+                <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                <span>Закрити</span>
             </button>
         </div>
 
@@ -346,10 +432,15 @@
     <!-- DRAWER: EVENT LOG (ХРОНІКА ГАНЬБИ)         -->
     <!-- ========================================== -->
     <div id="log-backdrop" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-xs"></div>
-    <aside id="log-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm bg-zinc-900 border-l border-zinc-800 flex flex-col transition-transform duration-200 drawer-closed shadow-2xl">
-        <div class="p-4 border-b border-zinc-800 flex items-center justify-between">
-            <h2 class="text-lg font-black flex items-center gap-2">📜 Хроніка ганьби</h2>
-            <button id="close-log-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+    <aside id="log-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm bg-[#141824] border-l border-slate-800 flex flex-col transition-transform duration-200 drawer-closed shadow-2xl">
+        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+            <h2 class="text-lg font-black flex items-center gap-2">
+                <iconify-icon icon="lucide:scroll-text" width="20" height="20" class="text-purple-400"></iconify-icon>
+                <span>Хроніка ганьби</span>
+            </h2>
+            <button id="close-log-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+            </button>
         </div>
         <div id="log-list" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs sm:text-sm"></div>
     </aside>
@@ -358,10 +449,15 @@
     <!-- MODAL: ONLINE USERS                        -->
     <!-- ========================================== -->
     <div id="online-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 shadow-2xl">
+        <div class="w-full max-w-sm rpg-card border rounded-3xl p-5 shadow-2xl">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-lg font-black flex items-center gap-2">🟢 Зараз онлайн</h2>
-                <button id="close-online-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <h2 class="text-lg font-black flex items-center gap-2">
+                    <iconify-icon icon="lucide:users" width="20" height="20" class="text-emerald-400"></iconify-icon>
+                    <span>Зараз онлайн</span>
+                </h2>
+                <button id="close-online-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                </button>
             </div>
             <div id="online-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
         </div>
@@ -371,19 +467,26 @@
     <!-- MODAL: RULES (2 TABS)                      -->
     <!-- ========================================== -->
     <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
-        <div class="w-full max-w-2xl bg-zinc-900 border border-zinc-800 rounded-3xl p-4 sm:p-6 max-h-[92vh] flex flex-col shadow-2xl">
+        <div class="w-full max-w-2xl rpg-card border rounded-3xl p-4 sm:p-6 max-h-[92vh] flex flex-col shadow-2xl">
             <div class="flex items-center justify-between mb-3 shrink-0">
-                <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">❓ Пам'ятка манчкіна</h2>
-                <button id="close-rules-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">
+                    <iconify-icon icon="lucide:book-open" width="22" height="22" class="text-sky-400"></iconify-icon>
+                    <span>Пам'ятка манчкіна</span>
+                </h2>
+                <button id="close-rules-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                </button>
             </div>
 
             <!-- Tabs -->
-            <div class="grid grid-cols-2 gap-1.5 bg-zinc-950 border border-zinc-800 p-1 rounded-2xl mb-4 shrink-0">
-                <button id="tab-flow-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-amber-500 text-zinc-950">
-                    🗺️ Хід гри
+            <div class="grid grid-cols-2 gap-1.5 rpg-surface border p-1 rounded-2xl mb-4 shrink-0">
+                <button id="tab-flow-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5">
+                    <iconify-icon icon="lucide:swords" width="16" height="16"></iconify-icon>
+                    <span>Хід гри</span>
                 </button>
-                <button id="tab-disputes-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer text-zinc-400">
-                    ⚖️ Спірні правила
+                <button id="tab-disputes-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer text-slate-400 flex items-center justify-center gap-1.5">
+                    <iconify-icon icon="lucide:shield" width="16" height="16"></iconify-icon>
+                    <span>Спірні правила</span>
                 </button>
             </div>
 
@@ -391,38 +494,56 @@
             <div class="flex-1 overflow-y-auto pr-0.5">
                 <!-- TAB 1: VISUAL FLOWCHART -->
                 <div id="tab-flow-content" class="space-y-2.5 text-xs sm:text-sm">
-                    <div class="bg-zinc-950 border-2 border-amber-500/60 rounded-2xl p-3.5">
-                        <div class="font-black text-sm sm:text-base text-amber-400">1. 🚪 Вибити двері</div>
-                        <p class="text-zinc-300 mt-1 leading-snug">
-                            На початку ходу першим ділом тягнеш верхню карту <strong>Дверей у відкриту</strong>.
+                    <div class="rpg-surface border-2 border-amber-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-amber-400 flex items-center gap-2">
+                            <iconify-icon icon="lucide:door-open" width="18" height="18"></iconify-icon>
+                            <span>1. Вибити двері</span>
+                        </div>
+                        <p class="text-slate-300 mt-1 leading-snug">
+                            На початку свого ходу першою дією тягнеш верхню карту <strong>Дверей у відкриту</strong>.
                         </p>
                     </div>
 
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
+                    <div class="flex justify-center text-slate-500">
+                        <iconify-icon icon="lucide:arrow-down" width="18" height="18"></iconify-icon>
+                    </div>
 
-                    <div class="bg-zinc-950 border-2 border-orange-500/60 rounded-2xl p-3.5">
-                        <div class="font-black text-sm sm:text-base text-orange-400">2. ⚔️ Бій / Прокляття / Інше</div>
-                        <ul class="mt-1.5 space-y-1 text-zinc-300 leading-snug list-disc pl-4">
+                    <div class="rpg-surface border-2 border-orange-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-orange-400 flex items-center gap-2">
+                            <iconify-icon icon="game-icons:crossed-swords" width="18" height="18"></iconify-icon>
+                            <span>2. Бій / Прокляття / Інше</span>
+                        </div>
+                        <ul class="mt-1.5 space-y-1 text-slate-300 leading-snug list-disc pl-4">
                             <li><strong>Монстр:</strong> б'єшся (або просиш допомогу / змиваєшся на <strong>5–6</strong>).</li>
                             <li><strong>Прокляття:</strong> діє одразу на тебе.</li>
                             <li><strong>Інша карта:</strong> береш її на руку.</li>
                         </ul>
                     </div>
 
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
+                    <div class="flex justify-center text-slate-500">
+                        <iconify-icon icon="lucide:arrow-down" width="18" height="18"></iconify-icon>
+                    </div>
 
-                    <div class="bg-zinc-950 border-2 border-emerald-500/60 rounded-2xl p-3.5">
-                        <div class="font-black text-sm sm:text-base text-emerald-400">3. 🔍 Шукати неприємності або Чистити нички</div>
-                        <p class="text-zinc-300 mt-1 leading-snug">
+                    <div class="rpg-surface border-2 border-emerald-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-emerald-400 flex items-center gap-2">
+                            <iconify-icon icon="game-icons:mimic-chest" width="18" height="18"></iconify-icon>
+                            <span>3. Шукати неприємності або Чистити нички</span>
+                        </div>
+                        <p class="text-slate-300 mt-1 leading-snug">
                             Якщо за дверима <strong>монстра не було</strong>: або граєш монстра з руки (і б'єшся з ним), або тягнеш ще одну карту <strong>Дверей взакриту</strong> на руку.
                         </p>
                     </div>
 
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
+                    <div class="flex justify-center text-slate-500">
+                        <iconify-icon icon="lucide:arrow-down" width="18" height="18"></iconify-icon>
+                    </div>
 
-                    <div class="bg-zinc-950 border-2 border-purple-500/60 rounded-2xl p-3.5">
-                        <div class="font-black text-sm sm:text-base text-purple-300">4. 🎁 Щедрість</div>
-                        <p class="text-zinc-300 mt-1 leading-snug">
+                    <div class="rpg-surface border-2 border-purple-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-purple-300 flex items-center gap-2">
+                            <iconify-icon icon="lucide:coins" width="18" height="18"></iconify-icon>
+                            <span>4. Щедрість</span>
+                        </div>
+                        <p class="text-slate-300 mt-1 leading-snug">
                             Наприкінці ходу на руці має бути не більше <strong>5 карт</strong> (у Гнома — <strong>6</strong>). Зайве віддай гравцю з найменшим рівнем (або скинь у скид, якщо найслабший — ти).
                         </p>
                     </div>
@@ -430,38 +551,50 @@
 
                 <!-- TAB 2: DISPUTED RULES (4 CARDS) -->
                 <div id="tab-disputes-content" class="hidden space-y-3 text-xs sm:text-sm">
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
-                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">👑 4 золотих правила</h3>
-                        <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
+                    <div class="rpg-surface border rounded-2xl p-3.5">
+                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2 flex items-center gap-2">
+                            <iconify-icon icon="lucide:crown" width="16" height="16"></iconify-icon>
+                            <span>4 золотих правила</span>
+                        </h3>
+                        <ul class="space-y-1.5 list-disc pl-4 text-slate-300 leading-snug">
                             <li><strong>Карта важливіша за правила</strong> (крім цих 4 пунктів).</li>
                             <li>Рівень не падає <strong>нижче 1</strong> (бойова сила може бути в мінусі).</li>
-                            <li><strong>Переможний 10-й рівень</strong> — тільки за вбивство монстра (або Божественним втручанням).</li>
+                            <li><strong>Переможний рівень (10 / 20)</strong> — тільки за вбивство монстра (або Божественним втручанням).</li>
                             <li>Нагороду за монстра дають <strong>після завершення бою</strong>.</li>
                         </ul>
                     </div>
 
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
-                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">🃏 Коли грати карти</h3>
-                        <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
+                    <div class="rpg-surface border rounded-2xl p-3.5">
+                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2 flex items-center gap-2">
+                            <iconify-icon icon="lucide:sparkles" width="16" height="16"></iconify-icon>
+                            <span>Коли грати карти</span>
+                        </h3>
+                        <ul class="space-y-1.5 list-disc pl-4 text-slate-300 leading-snug">
                             <li><strong>Прокляття й «Отримати рівень»:</strong> будь-коли на будь-кого; <strong>разові зілля</strong> — у будь-якому бою.</li>
-                            <li><strong>Манатки (шмотки):</strong> можна змінювати в <strong>будь-який момент, коли ти поза боєм</strong>.</li>
+                            <li><strong>Шмотки (манатки):</strong> можна змінювати <strong>будь-коли, коли ти поза боєм</strong>.</li>
                             <li><strong>Обмін:</strong> мінятися можна <strong>будь-якими картами будь-коли</strong> (більше хаосу — більше фану!).</li>
                             <li><strong>Раса / Клас:</strong> скинути свою расу або клас можна будь-коли.</li>
                         </ul>
                     </div>
 
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
-                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">💀 Смерть і мародерство</h3>
-                        <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
+                    <div class="rpg-surface border rounded-2xl p-3.5">
+                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2 flex items-center gap-2">
+                            <iconify-icon icon="game-icons:skull-crossed-bones" width="16" height="16"></iconify-icon>
+                            <span>Смерть і мародерство</span>
+                        </h3>
+                        <ul class="space-y-1.5 list-disc pl-4 text-slate-300 leading-snug">
                             <li><strong>Зберігаєш:</strong> рівень, расу, клас, Суперманчкіна / Напівкровку та тривалі прокляття.</li>
                             <li>Решту викладаєш у відкриту — гравці розбирають <strong>по 1 карті від найвищого рівня до найнижчого</strong>, залишок у скид.</li>
                             <li>Оживаєш на початку наступного ходу, перед своїм ходом береш <strong>4 Двері + 4 Скарби</strong>.</li>
                         </ul>
                     </div>
 
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
-                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">🎒 Шмотки і торгівля</h3>
-                        <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
+                    <div class="rpg-surface border rounded-2xl p-3.5">
+                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2 flex items-center gap-2">
+                            <iconify-icon icon="game-icons:dwarf-helmet" width="16" height="16"></iconify-icon>
+                            <span>Шмотки і торгівля</span>
+                        </h3>
+                        <ul class="space-y-1.5 list-disc pl-4 text-slate-300 leading-snug">
                             <li><strong>Слоти:</strong> 1 головняк, 1 бронік, 1 взуття, 2 руки (або 1 дворучна) + <strong>1 Велика шмотка</strong> (Гном — безліміт).</li>
                             <li><strong>Продаж:</strong> тільки у свій хід поза боєм — <strong>1000 золотих = 1 рівень</strong>, без здачі, переможний рівень не купиш.</li>
                             <li><strong>Помічник у бою</strong> може бути лише один.</li>
@@ -470,8 +603,9 @@
                 </div>
             </div>
 
-            <button id="ok-rules-btn" type="button" class="w-full mt-4 shrink-0 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer">
-                Зрозуміло!
+            <button id="ok-rules-btn" type="button" class="w-full mt-4 shrink-0 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5">
+                <iconify-icon icon="lucide:check" width="18" height="18"></iconify-icon>
+                <span>Зрозуміло!</span>
             </button>
         </div>
     </div>
@@ -480,14 +614,17 @@
     <!-- MODAL: QUICK RACE/CLASS ABILITY TOOLTIP    -->
     <!-- ========================================== -->
     <div id="rc-info-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 shadow-2xl">
+        <div class="w-full max-w-sm rpg-card border rounded-3xl p-5 shadow-2xl">
             <div class="flex items-center justify-between mb-3">
-                <h2 id="rc-info-title" class="text-lg font-black">Здібності</h2>
-                <button id="close-rc-info-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <h2 id="rc-info-title" class="text-lg font-black flex items-center gap-2">Здібності</h2>
+                <button id="close-rc-info-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                </button>
             </div>
             <div id="rc-info-body" class="space-y-2.5 text-xs sm:text-sm mb-4"></div>
-            <button id="rc-info-edit-btn" type="button" class="hidden w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-2.5 rounded-xl transition active:scale-95 cursor-pointer">
-                ✏️ Змінити Расу / Клас
+            <button id="rc-info-edit-btn" type="button" class="hidden w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-2.5 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5">
+                <iconify-icon icon="lucide:pencil" width="16" height="16"></iconify-icon>
+                <span>Змінити Расу / Клас</span>
             </button>
         </div>
     </div>
@@ -496,32 +633,41 @@
     <!-- MODAL: ADD CURSE (UNIVERSAL)               -->
     <!-- ========================================== -->
     <div id="curse-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-2xl">
+        <div class="w-full max-w-sm rpg-card border rounded-3xl p-5 sm:p-6 shadow-2xl">
             <div class="flex items-center justify-between mb-4">
-                <h2 id="curse-modal-title" class="text-lg font-black">⚡ Прокляття</h2>
-                <button id="close-curse-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <h2 id="curse-modal-title" class="text-lg font-black flex items-center gap-2">
+                    <iconify-icon icon="game-icons:skull-crossed-bones" width="20" height="20" style="color:#c084fc;"></iconify-icon>
+                    <span>Прокляття</span>
+                </h2>
+                <button id="close-curse-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                </button>
             </div>
 
             <div class="space-y-2.5 mb-5">
-                <button id="add-curse-chicken" type="button" class="w-full text-left bg-zinc-950 hover:border-amber-500 border border-zinc-800 rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-start gap-3">
-                    <span class="text-2xl shrink-0">🐔</span>
+                <button id="add-curse-chicken" type="button" class="w-full text-left rpg-surface hover:border-yellow-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-yellow-400/15 border border-yellow-400/30 flex items-center justify-center shrink-0">
+                        <iconify-icon icon="game-icons:rooster" width="24" height="24" style="color:#facc15; filter:drop-shadow(0 0 6px rgba(250,204,21,0.5));"></iconify-icon>
+                    </div>
                     <div>
-                        <div class="font-extrabold text-sm">Курка на голові</div>
-                        <div class="text-xs text-zinc-400 mt-0.5">-1 до кидків</div>
+                        <div class="font-extrabold text-sm text-slate-100">Курка на голові</div>
+                        <div class="text-xs text-slate-400 mt-0.5">-1 на змивку</div>
                     </div>
                 </button>
 
-                <button id="add-curse-mirror" type="button" class="w-full text-left bg-zinc-950 hover:border-amber-500 border border-zinc-800 rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-start gap-3">
-                    <span class="text-2xl shrink-0">🪞</span>
+                <button id="add-curse-mirror" type="button" class="w-full text-left rpg-surface hover:border-cyan-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-cyan-400/15 border border-cyan-400/30 flex items-center justify-center shrink-0">
+                        <iconify-icon icon="game-icons:shattered-glass" width="24" height="24" style="color:#22d3ee; filter:drop-shadow(0 0 6px rgba(34,211,238,0.5));"></iconify-icon>
+                    </div>
                     <div>
-                        <div class="font-extrabold text-sm">Зле дзеркало</div>
-                        <div class="text-xs text-zinc-400 mt-0.5">без шмоток, крім броні</div>
+                        <div class="font-extrabold text-sm text-slate-100">Зле дзеркало</div>
+                        <div class="text-xs text-slate-400 mt-0.5">без шмоток, крім броні</div>
                     </div>
                 </button>
             </div>
 
-            <div class="border-t border-zinc-800 pt-4">
-                <label for="custom-curse-input" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">➕ Своє прокляття</label>
+            <div class="border-t border-slate-800 pt-4">
+                <label for="custom-curse-input" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Своє прокляття</label>
                 <div class="flex gap-2">
                     <input
                         id="custom-curse-input"
@@ -529,9 +675,9 @@
                         maxlength="40"
                         placeholder="Короткий текст..."
                         autocomplete="off"
-                        class="flex-1 bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-zinc-100 placeholder-zinc-600 outline-none"
+                        class="flex-1 rpg-surface border focus:border-purple-400 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 outline-none"
                     >
-                    <button id="add-curse-custom-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black px-4 py-2.5 rounded-xl text-sm transition active:scale-95 cursor-pointer">
+                    <button id="add-curse-custom-btn" type="button" class="bg-purple-500 hover:bg-purple-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-sm transition active:scale-95 cursor-pointer">
                         Додати
                     </button>
                 </div>
@@ -543,38 +689,39 @@
     <!-- MODAL: ADD / EDIT CHARACTER                -->
     <!-- ========================================== -->
     <div id="player-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div class="w-full max-w-md rpg-card border rounded-3xl p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
             <h2 id="player-modal-title" class="text-xl font-black mb-4">Новий персонаж</h2>
 
             <div class="mb-4">
-                <label for="modal-player-name" class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Ім'я</label>
+                <label for="modal-player-name" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Ім'я</label>
                 <input
                     id="modal-player-name"
                     type="text"
                     maxlength="20"
                     placeholder="Ім'я персонажа"
                     autocomplete="off"
-                    class="w-full bg-zinc-950 border border-zinc-800 focus:border-amber-500 rounded-2xl px-4 py-3 text-base text-zinc-100 placeholder-zinc-600 outline-none"
+                    class="w-full rpg-surface border focus:border-amber-500 rounded-2xl px-4 py-3 text-base text-slate-100 placeholder-slate-600 outline-none"
                 >
             </div>
 
             <div class="mb-4">
-                <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Аватарка</label>
-                <div id="modal-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-1.5 bg-zinc-950 border border-zinc-800 rounded-2xl"></div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">RPG-аватарка</label>
+                <div id="modal-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-2 rpg-surface border rounded-2xl"></div>
             </div>
 
             <div class="mb-5">
-                <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Колір акценту</label>
-                <div id="modal-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2 bg-zinc-950 border border-zinc-800 rounded-2xl"></div>
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Колір акценту</label>
+                <div id="modal-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2.5 rpg-surface border rounded-2xl"></div>
             </div>
 
             <div class="flex gap-2.5">
-                <button id="cancel-player-modal-btn" type="button" class="flex-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
-                <button id="save-player-modal-btn" type="button" class="flex-1 bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3 rounded-xl cursor-pointer">Зберегти</button>
+                <button id="cancel-player-modal-btn" type="button" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
+                <button id="save-player-modal-btn" type="button" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl cursor-pointer">Зберегти</button>
             </div>
 
-            <button id="modal-delete-player-btn" type="button" class="hidden w-full mt-3 bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-400 font-bold py-2.5 rounded-xl text-sm cursor-pointer">
-                🗑️ Видалити персонажа
+            <button id="modal-delete-player-btn" type="button" class="hidden w-full mt-3 bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-400 font-bold py-2.5 rounded-xl text-sm cursor-pointer flex items-center justify-center gap-1.5">
+                <iconify-icon icon="lucide:trash-2" width="16" height="16"></iconify-icon>
+                <span>Видалити персонажа</span>
             </button>
         </div>
     </div>
@@ -583,16 +730,18 @@
     <!-- MODAL: SELECT RACE & CLASS                 -->
     <!-- ========================================== -->
     <div id="rc-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
+        <div class="w-full max-w-md rpg-card border rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
             <div class="flex items-center justify-between mb-4">
                 <h2 id="rc-modal-title" class="text-xl font-black">Раса і Клас</h2>
-                <button id="close-rc-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <button id="close-rc-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
+                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                </button>
             </div>
 
             <div class="mb-5">
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">Раса</span>
-                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-zinc-300">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Раса</span>
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-300">
                         <input id="rc-halfbreed-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
                         <span>Напівкровка (2)</span>
                     </label>
@@ -602,8 +751,8 @@
 
             <div class="mb-6">
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">Клас</span>
-                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-zinc-300">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Клас</span>
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-300">
                         <input id="rc-supermunchkin-toggle" type="checkbox" class="w-4 h-4 accent-amber-500 rounded cursor-pointer">
                         <span>Суперманчкін (2)</span>
                     </label>
@@ -611,8 +760,9 @@
                 <div id="rc-classes-list" class="space-y-2"></div>
             </div>
 
-            <button id="save-rc-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer">
-                Застосувати
+            <button id="save-rc-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5">
+                <iconify-icon icon="lucide:check" width="18" height="18"></iconify-icon>
+                <span>Застосувати</span>
             </button>
         </div>
     </div>
@@ -621,11 +771,11 @@
     <!-- MODAL: CONFIRMATION                        -->
     <!-- ========================================== -->
     <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-6 shadow-2xl">
+        <div class="w-full max-w-sm rpg-card border rounded-3xl p-6 shadow-2xl">
             <h2 id="confirm-modal-title" class="text-lg font-black mb-2">Підтвердження</h2>
-            <p id="confirm-modal-text" class="text-zinc-400 text-sm mb-6">Ви впевнені?</p>
+            <p id="confirm-modal-text" class="text-slate-400 text-sm mb-6">Ви впевнені?</p>
             <div class="flex gap-2.5">
-                <button id="confirm-cancel-btn" type="button" class="flex-1 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
+                <button id="confirm-cancel-btn" type="button" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
                 <button id="confirm-ok-btn" type="button" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl cursor-pointer">Підтвердити</button>
             </div>
         </div>
@@ -633,23 +783,23 @@
 
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
-        <div id="toast-message" class="bg-zinc-900 text-zinc-100 border border-zinc-700 text-sm font-bold px-4 py-2.5 rounded-2xl shadow-2xl whitespace-nowrap">
+        <div id="toast-message" class="rpg-card text-slate-100 border border-slate-700 text-sm font-bold px-4 py-2.5 rounded-2xl shadow-2xl whitespace-nowrap">
             Готово!
         </div>
     </div>
 
     <!-- ========================================== -->
-    <!-- APPLICATION LOGIC & FIREBASE (v10.12.2)    -->
+    <!-- APPLICATION LOGIC & FIREBASE (v11.0.1)     -->
     <!-- ========================================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
         // =========================================================================
         // HARDCODED FIREBASE CONFIGURATION
         // =========================================================================
-        const firebaseConfig = {
+        const MANUAL_FIREBASE_CONFIG = {
             apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
             authDomain: "manchkin-live.firebaseapp.com",
             projectId: "manchkin-live",
@@ -660,52 +810,82 @@
 
         const APP_ID = "manchkin-live";
 
-        // --- 30 Fantasy / Fun Avatars ---
+        // --- Safe Service Worker Registration (PWA) ---
+        try {
+            if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.protocol === "http:")) {
+                window.addEventListener("load", () => {
+                    navigator.serviceWorker.register("./sw.js").catch(() => {});
+                });
+            }
+        } catch {}
+
+        // --- PWA Install Prompt ---
+        let deferredInstallPrompt = null;
+        const pwaInstallBtn = document.getElementById("pwa-install-btn");
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            pwaInstallBtn.classList.remove("hidden");
+        });
+        pwaInstallBtn.addEventListener("click", async () => {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            pwaInstallBtn.classList.add("hidden");
+        });
+
+        // --- 30 Dark-Fantasy RPG Avatars (100% verified game-icons) ---
         const AVATARS = [
-            "🧙‍♂️", "🧝‍♀️", "⚔️", "🛡️", "🗡️", "🏹",
-            "🪓", "👑", "🐉", "💀", "🧛", "🧟",
-            "👺", "👹", "🧚", "🧞", "🐺", "🦉",
-            "🦇", "🍺", "💰", "💎", "🔮", "🎲",
-            "🔥", "⚡", "🍄", "🦊", "🦁", "🦄"
+            "game-icons:horned-helm", "game-icons:dragon-head", "game-icons:skull-crossed-bones",
+            "game-icons:crowned-skull", "game-icons:orc-head", "game-icons:goblin-head",
+            "game-icons:dwarf-helmet", "game-icons:wizard-face", "game-icons:jester-hat",
+            "game-icons:wolf-head", "game-icons:rat", "game-icons:spectre",
+            "game-icons:vampire-dracula", "game-icons:pirate-skull", "game-icons:spell-book",
+            "game-icons:treasure-map", "game-icons:castle", "game-icons:beer-stein",
+            "game-icons:campfire", "game-icons:crown", "game-icons:battle-axe",
+            "game-icons:crossed-swords", "game-icons:potion-ball", "game-icons:mimic-chest",
+            "game-icons:cat", "game-icons:owl", "game-icons:hooded-figure",
+            "game-icons:dice-twenty-faces-twenty", "game-icons:fire-gem", "game-icons:shield"
         ];
 
         // --- 14 Vibrant Accent Colors ---
         const COLORS = [
-            { id: "amber",   name: "Золотий",       hex: "#f59e0b" },
-            { id: "crimson", name: "Рубіновий",     hex: "#e11d48" },
-            { id: "emerald", name: "Смарагдовий",   hex: "#10b981" },
-            { id: "indigo",  name: "Індіго",        hex: "#6366f1" },
-            { id: "purple",  name: "Пурпуровий",    hex: "#a855f7" },
-            { id: "teal",    name: "Бірюзовий",     hex: "#14b8a6" },
-            { id: "orange",  name: "Вогняний",      hex: "#f97316" },
-            { id: "sky",     name: "Небесний",      hex: "#0ea5e9" },
-            { id: "pink",    name: "Рожевий",       hex: "#ec4899" },
-            { id: "lime",    name: "Лаймовий",      hex: "#84cc16" },
-            { id: "red",     name: "Червоний",      hex: "#ef4444" },
-            { id: "cyan",    name: "Ціан",          hex: "#06b6d4" },
-            { id: "violet",  name: "Фіолетовий",    hex: "#8b5cf6" },
-            { id: "yellow",  name: "Сонячний",      hex: "#eab308" }
+            { id: "amber",   name: "Золотий",     hex: "#f59e0b" },
+            { id: "crimson", name: "Рубіновий",   hex: "#e11d48" },
+            { id: "emerald", name: "Смарагдовий", hex: "#10b981" },
+            { id: "indigo",  name: "Індіго",      hex: "#6366f1" },
+            { id: "purple",  name: "Пурпуровий",  hex: "#a855f7" },
+            { id: "teal",    name: "Бірюзовий",   hex: "#14b8a6" },
+            { id: "orange",  name: "Вогняний",    hex: "#f97316" },
+            { id: "sky",     name: "Небесний",    hex: "#0ea5e9" },
+            { id: "pink",    name: "Рожевий",     hex: "#ec4899" },
+            { id: "lime",    name: "Лаймовий",    hex: "#84cc16" },
+            { id: "red",     name: "Червоний",    hex: "#ef4444" },
+            { id: "cyan",    name: "Ціан",        hex: "#06b6d4" },
+            { id: "violet",  name: "Фіолетовий",  hex: "#8b5cf6" },
+            { id: "yellow",  name: "Сонячний",    hex: "#eab308" }
         ];
 
         // --- Races (Base + DLC 2 Orc) ---
         const RACES = [
-            { name: "Людина",   icon: "👤", dlc: "base", desc: "Без особливих здібностей та обмежень." },
-            { name: "Ельф",     icon: "🧝", dlc: "base", desc: "+1 до змивки; отримує 1 рівень за кожного монстра, якого допоміг убити." },
-            { name: "Гном",     icon: "🪓", dlc: "base", desc: "Може носити будь-яку кількість Великих шмоток; може мати до 6 карт на руці в кінці ходу." },
-            { name: "Халфлінг", icon: "🦶", dlc: "base", desc: "Раз на хід може продати одну шмотку за подвійну ціну; при невдалій змивці може скинути карту і перекинути кубик." },
-            { name: "Орк",      icon: "👹", dlc: "dlc2", desc: "Може скинути 1 рівень, щоб ігнорувати прокляття; перемігши монстра наодинці з перевагою 10+ сили, отримує додатковий рівень." }
+            { name: "Людина",    icon: "game-icons:visored-helm", color: "#94a3b8", dlc: "base", desc: "Без особливих здібностей та обмежень." },
+            { name: "Ельф",      icon: "game-icons:bow-arrow",    color: "#10b981", dlc: "base", desc: "+1 до змивки; отримує 1 рівень за кожного монстра, якого допоміг убити." },
+            { name: "Гном",      icon: "game-icons:dwarf-helmet", color: "#f59e0b", dlc: "base", desc: "Може носити будь-яку кількість Великих шмоток; може мати до 6 карт на руці в кінці ходу." },
+            { name: "Халфлінг",  icon: "game-icons:footsteps",    color: "#f97316", dlc: "base", desc: "Раз на хід може продати одну шмотку за подвійну ціну; при невдалій змивці може скинути карту і перекинути кубик." },
+            { name: "Орк",       icon: "game-icons:orc-head",     color: "#84cc16", dlc: "dlc2", desc: "Скинь 1 рівень, щоб ігнорувати прокляття; +1 додатковий рівень, якщо переміг монстра сам із перевагою в 10+ сили." }
         ];
 
         // --- Classes ---
         const CLASSES = [
-            { name: "Без класу", icon: "🚫", desc: "Без особливих здібностей." },
-            { name: "Воїн",      icon: "⚔️", desc: "Перемагає при рівній силі в бою; може скинути до 3 карт у бою за +1 сили за кожну." },
-            { name: "Чарівник",  icon: "🪄", desc: "Може скинути до 3 карт за +1 до змивки за кожну; може скинути всю руку, мінімум 3 карти, щоб приборкати одного монстра — забрати скарби без рівня." },
-            { name: "Клірик",    icon: "✝️", desc: "При витягуванні карт у відкриту може взяти верхню карту зі скиду, скинувши карту з руки; може скинути до 3 карт проти Андедів за +3 сили за кожну." },
-            { name: "Злодій",    icon: "🗡️", desc: "Може скинути карту, щоб підрізати гравця на -2 у бою; може скинути карту, щоб спробувати поцупити дрібну шмотку на кидок 4+." }
+            { name: "Без класу", icon: "game-icons:backpack",       color: "#94a3b8", desc: "Без особливих здібностей." },
+            { name: "Воїн",      icon: "game-icons:crossed-swords", color: "#ef4444", desc: "Перемагає при рівній силі в бою; може скинути до 3 карт у бою за +1 сили за кожну." },
+            { name: "Чарівник",  icon: "game-icons:pointy-hat",     color: "#a855f7", desc: "Може скинути до 3 карт за +1 до змивки; може скинути всю руку (мін. 3 карти), щоб приборкати монстра і забрати скарби без рівня." },
+            { name: "Злодій",    icon: "game-icons:daggers",        color: "#f43f5e", desc: "Може скинути карту, щоб підрізати гравця на -2 у бою; може скинути карту, щоб поцупити дрібну шмотку на кидок 4+." },
+            { name: "Клірик",    icon: "game-icons:flanged-mace",   color: "#eab308", desc: "При витягуванні карт у відкриту може взяти верхню зі скиду, скинувши карту з руки; до 3 карт проти Андедів за +3 сили кожна." }
         ];
 
-        // --- Safe localStorage helpers ---
+        // --- Safe localStorage ---
         function safeGetItem(key, fallback = "") {
             try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
         }
@@ -721,9 +901,10 @@
         let unsubscribeRoom = null;
         let presenceTimer = null;
 
-        let myName = safeGetItem("munchkin_v3_name", "");
-        let lobbyAvatar = safeGetItem("munchkin_v3_avatar", AVATARS[0]);
-        let lobbyColor = safeGetItem("munchkin_v3_color", COLORS[0].id);
+        let myName = safeGetItem("munchkin_v4_name", "");
+        let lobbyAvatar = safeGetItem("munchkin_v4_avatar", AVATARS[0]);
+        let lobbyColor = safeGetItem("munchkin_v4_color", COLORS[0].id);
+        let selectedWinLevel = 10;
         if (!AVATARS.includes(lobbyAvatar)) lobbyAvatar = AVATARS[0];
         if (!COLORS.some(c => c.id === lobbyColor)) lobbyColor = COLORS[0].id;
 
@@ -749,6 +930,8 @@
         const roomScreen = document.getElementById("room-screen");
 
         const playerNameInput = document.getElementById("player-name-input");
+        const winLevel10Btn = document.getElementById("win-level-10-btn");
+        const winLevel20Btn = document.getElementById("win-level-20-btn");
         const dlc2Checkbox = document.getElementById("dlc2-checkbox");
         const roomCodeInput = document.getElementById("room-code-input");
         const createRoomBtn = document.getElementById("create-room-btn");
@@ -764,7 +947,7 @@
         const emptyState = document.getElementById("empty-state");
 
         const qrModal = document.getElementById("qr-modal");
-        const qrCodeImg = document.getElementById("qr-code-img");
+        const qrCodeContainer = document.getElementById("qr-code-container");
         const qrModalCode = document.getElementById("qr-modal-code");
 
         const scoreboardModal = document.getElementById("scoreboard-modal");
@@ -858,6 +1041,10 @@
             return doc(db, "artifacts", APP_ID, "public", "data", "munchkin_rooms", code);
         }
 
+        function getWinLevel() {
+            return Number(currentRoomData?.winLevel || 10);
+        }
+
         function isHost() {
             return Boolean(currentUser && currentRoomData && currentRoomData.hostId === currentUser.uid);
         }
@@ -880,6 +1067,7 @@
         }
 
         function findRaceObj(name) {
+            if (name === "Напіврослик") return RACES[3];
             return RACES.find(r => r.name === name) || RACES[0];
         }
 
@@ -887,10 +1075,30 @@
             return CLASSES.find(c => c.name === name) || CLASSES[0];
         }
 
+        function getColorHex(colorId) {
+            return (COLORS.find(c => c.id === colorId) || COLORS[0]).hex;
+        }
+
+        // Render RPG avatar badge (gracefully falls back to horned-helm if legacy emoji exists)
+        function renderAvatarBadge(avatar, colorHex, sizePx = 42, iconPx = 24) {
+            const iconName = (typeof avatar === "string" && avatar.includes(":")) ? avatar : "game-icons:horned-helm";
+            return `
+                <div class="rounded-full flex items-center justify-center shrink-0 border"
+                     style="width:${sizePx}px; height:${sizePx}px; background:radial-gradient(circle, ${colorHex}26 0%, #0d1019 80%); border-color:${colorHex}66; box-shadow:0 0 14px ${colorHex}33;">
+                    <iconify-icon icon="${escapeHtml(iconName)}" width="${iconPx}" height="${iconPx}" style="color:${colorHex}; filter:drop-shadow(0 0 5px ${colorHex}80);"></iconify-icon>
+                </div>
+            `;
+        }
+
+        function renderCurseIcon(icon, color = "#c084fc") {
+            const safeIcon = (typeof icon === "string" && icon.includes(":")) ? icon : "game-icons:skull-crossed-bones";
+            return `<iconify-icon icon="${escapeHtml(safeIcon)}" width="15" height="15" style="color:${color}; filter:drop-shadow(0 0 4px ${color}80);"></iconify-icon>`;
+        }
+
         function getPinnedIds() {
             if (!currentRoomCode) return [];
             try {
-                const raw = safeGetItem(`munchkin_v3_pins_${currentRoomCode}`, "[]");
+                const raw = safeGetItem(`munchkin_v4_pins_${currentRoomCode}`, "[]");
                 const arr = JSON.parse(raw);
                 return Array.isArray(arr) ? arr : [];
             } catch {
@@ -907,9 +1115,9 @@
                 showToast("Картку відкріплено");
             } else {
                 pins.unshift(pid);
-                showToast("📌 Картку закріплено зверху!");
+                showToast("Картку закріплено зверху!");
             }
-            safeSetItem(`munchkin_v3_pins_${currentRoomCode}`, JSON.stringify(pins));
+            safeSetItem(`munchkin_v4_pins_${currentRoomCode}`, JSON.stringify(pins));
             if (currentRoomData) renderRoom();
         }
 
@@ -922,7 +1130,7 @@
             ta.select();
             try {
                 document.execCommand("copy");
-                showToast("📋 Посилання скопійовано!");
+                showToast("Посилання скопійовано!");
             } catch {
                 showToast(`Код кімнати: ${currentRoomCode}`);
             }
@@ -945,17 +1153,22 @@
         }
 
         // --- Pickers ---
-        function renderAvatarPicker(containerId, selected, onSelect) {
+        function renderAvatarPicker(containerId, selected, colorId, onSelect) {
             const el = document.getElementById(containerId);
+            const hex = getColorHex(colorId);
             el.innerHTML = "";
             AVATARS.forEach(av => {
                 const btn = document.createElement("button");
                 btn.type = "button";
                 const active = av === selected;
-                btn.className = `h-10 rounded-xl text-xl flex items-center justify-center transition cursor-pointer border ${
-                    active ? "border-amber-500 ring-2 ring-amber-500/40 bg-zinc-800 scale-105" : "bg-zinc-900 border-zinc-800 opacity-75 hover:opacity-100"
+                btn.className = `h-10 rounded-xl flex items-center justify-center transition cursor-pointer border ${
+                    active ? "bg-slate-800 scale-105" : "bg-[#141824] border-slate-800/80 opacity-75 hover:opacity-100"
                 }`;
-                btn.textContent = av;
+                if (active) {
+                    btn.style.borderColor = hex;
+                    btn.style.boxShadow = `0 0 12px ${hex}44`;
+                }
+                btn.innerHTML = `<iconify-icon icon="${av}" width="22" height="22" style="color:${active ? hex : "#cbd5e1"};"></iconify-icon>`;
                 btn.onclick = () => onSelect(av);
                 el.appendChild(btn);
             });
@@ -970,7 +1183,7 @@
                 btn.title = c.name;
                 const active = c.id === selected;
                 btn.style.backgroundColor = c.hex;
-                btn.className = `w-8 h-8 rounded-full transition cursor-pointer border-2 ${
+                btn.className = `w-7 h-7 rounded-full transition cursor-pointer border-2 ${
                     active ? "border-white ring-2 ring-amber-400 scale-110 shadow-md" : "border-transparent opacity-75 hover:opacity-100"
                 }`;
                 btn.onclick = () => onSelect(c.id);
@@ -979,31 +1192,42 @@
         }
 
         function refreshLobbyPickers() {
-            renderAvatarPicker("lobby-avatar-picker", lobbyAvatar, (av) => {
+            renderAvatarPicker("lobby-avatar-picker", lobbyAvatar, lobbyColor, (av) => {
                 lobbyAvatar = av;
-                safeSetItem("munchkin_v3_avatar", av);
+                safeSetItem("munchkin_v4_avatar", av);
                 refreshLobbyPickers();
             });
             renderColorPicker("lobby-color-picker", lobbyColor, (col) => {
                 lobbyColor = col;
-                safeSetItem("munchkin_v3_color", col);
+                safeSetItem("munchkin_v4_color", col);
                 refreshLobbyPickers();
             });
         }
 
         function refreshModalPickers() {
-            renderAvatarPicker("modal-avatar-picker", modalAvatar, (av) => { modalAvatar = av; refreshModalPickers(); });
+            renderAvatarPicker("modal-avatar-picker", modalAvatar, modalColor, (av) => { modalAvatar = av; refreshModalPickers(); });
             renderColorPicker("modal-color-picker", modalColor, (col) => { modalColor = col; refreshModalPickers(); });
         }
 
-        // --- Online Presence (~20s heartbeat) ---
+        // --- Win Level Toggle ---
+        function setWinLevelUI(lvl) {
+            selectedWinLevel = lvl;
+            const is10 = lvl === 10;
+            winLevel10Btn.className = `py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${is10 ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`;
+            winLevel20Btn.className = `py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${!is10 ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`;
+        }
+        winLevel10Btn.addEventListener("click", () => setWinLevelUI(10));
+        winLevel20Btn.addEventListener("click", () => setWinLevelUI(20));
+
+        // --- Online Presence (15s heartbeat) ---
         async function sendHeartbeat() {
             if (!currentUser || !currentRoomCode) return;
             try {
                 await updateDoc(getRoomDocRef(currentRoomCode), {
                     [`onlineUsers.${currentUser.uid}`]: {
                         name: myName || "Гість",
-                        avatar: lobbyAvatar || "⚔️",
+                        avatar: lobbyAvatar || AVATARS[0],
+                        color: lobbyColor || COLORS[0].id,
                         lastSeen: Date.now()
                     }
                 });
@@ -1015,7 +1239,7 @@
         function startPresence() {
             stopPresence();
             sendHeartbeat();
-            presenceTimer = setInterval(sendHeartbeat, 20000);
+            presenceTimer = setInterval(sendHeartbeat, 15000);
         }
 
         function stopPresence() {
@@ -1029,24 +1253,25 @@
             const map = currentRoomData?.onlineUsers || {};
             const now = Date.now();
             const active = Object.entries(map)
-                .filter(([, u]) => u && (now - (u.lastSeen || 0) < 55000))
+                .filter(([, u]) => u && (now - (u.lastSeen || 0) < 45000))
                 .map(([uid, u]) => ({ uid, ...u }));
 
             onlineCountEl.textContent = Math.max(1, active.length);
 
             if (!active.length) {
-                onlineList.innerHTML = `<p class="text-zinc-400 text-sm text-center py-4">Немає активних гравців</p>`;
+                onlineList.innerHTML = `<p class="text-slate-400 text-sm text-center py-4">Немає активних гравців</p>`;
                 return;
             }
 
             onlineList.innerHTML = active.map(u => {
                 const isRoomHost = currentRoomData?.hostId === u.uid;
+                const hex = getColorHex(u.color);
                 return `
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
+                    <div class="rpg-surface border rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="text-xl shrink-0">${u.avatar || "⚔️"}</span>
+                            ${renderAvatarBadge(u.avatar, hex, 34, 19)}
                             <span class="font-bold text-sm truncate">${escapeHtml(u.name || "Гість")}</span>
-                            ${isRoomHost ? `<span class="text-[10px] font-black bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full shrink-0">👑 Хост</span>` : ""}
+                            ${isRoomHost ? `<span class="text-[10px] font-black bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full shrink-0 inline-flex items-center gap-1"><iconify-icon icon="lucide:crown" width="11" height="11"></iconify-icon>Хост</span>` : ""}
                         </div>
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
                     </div>
@@ -1068,7 +1293,7 @@
 
             try {
                 setLoadingStep("Ініціалізація...");
-                app = initializeApp(firebaseConfig);
+                app = initializeApp(MANUAL_FIREBASE_CONFIG);
                 auth = getAuth(app);
                 db = getFirestore(app);
 
@@ -1116,7 +1341,7 @@
                 return;
             }
             myName = name;
-            safeSetItem("munchkin_v3_name", myName);
+            safeSetItem("munchkin_v4_name", myName);
 
             createRoomBtn.disabled = true;
             try {
@@ -1137,9 +1362,10 @@
                 await setDoc(roomRef, {
                     createdAt: Date.now(),
                     hostId: currentUser.uid,
+                    winLevel: selectedWinLevel,
                     dlcs: { base: true, dlc2 },
                     onlineUsers: {
-                        [currentUser.uid]: { name, avatar: lobbyAvatar, lastSeen: Date.now() }
+                        [currentUser.uid]: { name, avatar: lobbyAvatar, color: lobbyColor, lastSeen: Date.now() }
                     },
                     players: {
                         [pid]: {
@@ -1163,11 +1389,11 @@
                     logs: [{
                         id: "init",
                         time: getTimeString(),
-                        text: `👑 ${name} створив(ла) кімнату ${code}${dlc2 ? " (База + Скажена Сокира)" : " (База)"}`
+                        text: `${name} створив(ла) кімнату ${code} (до ${selectedWinLevel} рівня${dlc2 ? ", Скажена Сокира" : ""})`
                     }]
                 });
 
-                safeSetItem(`munchkin_v3_pins_${code}`, JSON.stringify([pid]));
+                safeSetItem(`munchkin_v4_pins_${code}`, JSON.stringify([pid]));
                 enterRoom(code);
             } catch (err) {
                 console.error(err);
@@ -1203,10 +1429,10 @@
                 const name = playerNameInput.value.trim();
                 if (name) {
                     myName = name;
-                    safeSetItem("munchkin_v3_name", myName);
+                    safeSetItem("munchkin_v4_name", myName);
                     const pid = generateId("p");
                     const existingLogs = Array.isArray(snap.data().logs) ? snap.data().logs : [];
-                    const newLog = { id: generateId("log"), time: getTimeString(), text: `${lobbyAvatar} ${name} приєднався(лась) до гри` };
+                    const newLog = { id: generateId("log"), time: getTimeString(), text: `${name} приєднався(лась) до гри` };
                     await updateDoc(roomRef, {
                         [`players.${pid}`]: {
                             ownerId: currentUser.uid,
@@ -1227,7 +1453,7 @@
                         },
                         logs: [newLog, ...existingLogs].slice(0, 50)
                     });
-                    safeSetItem(`munchkin_v3_pins_${code}`, JSON.stringify([pid]));
+                    safeSetItem(`munchkin_v4_pins_${code}`, JSON.stringify([pid]));
                 }
 
                 enterRoom(code);
@@ -1306,14 +1532,15 @@
         function changeLevel(pid, delta) {
             const p = currentRoomData?.players?.[pid];
             if (!p || !canEditChar(p)) return;
+            const winLvl = getWinLevel();
             const cur = Number(p.level ?? 1);
-            const next = Math.max(1, Math.min(10, cur + delta));
+            const next = Math.max(1, Math.min(winLvl, cur + delta));
             if (next === cur) return;
             const sign = delta > 0 ? `+${delta}` : `${delta}`;
-            const winNote = next === 10 ? " 🏆 ПЕРЕМОГА!" : "";
+            const winNote = next === winLvl ? " — ПЕРЕМОГА!" : "";
             updateRoom(
                 { [`players.${pid}.level`]: next },
-                `${p.avatar || "⚔️"} ${p.name}: рівень ${sign} (став ${next})${winNote}`
+                `${p.name}: рівень ${sign} (став ${next})${winNote}`
             );
         }
 
@@ -1325,7 +1552,7 @@
             const sign = delta > 0 ? `+${delta}` : `${delta}`;
             updateRoom(
                 { [`players.${pid}.gear`]: next },
-                `${p.avatar || "⚔️"} ${p.name}: шмотки ${sign} (разом ${next > 0 ? "+" + next : next})`
+                `${p.name}: шмотки ${sign} (разом ${next > 0 ? "+" + next : next})`
             );
         }
 
@@ -1333,13 +1560,13 @@
             const p = currentRoomData?.players?.[pid];
             if (!p || !canEditChar(p)) return;
             const nextGender = p.gender === "F" ? "M" : "F";
-            const symbol = nextGender === "M" ? "♂" : "♀";
+            const label = nextGender === "M" ? "Чоловіча" : "Жіноча";
             updateRoom(
                 {
                     [`players.${pid}.gender`]: nextGender,
                     [`players.${pid}.genderPenalty`]: true
                 },
-                `${p.avatar || "⚔️"} ${p.name} змінив(ла) стать на ${symbol} (-5 на бій)`
+                `${p.name} змінив(ла) стать на ${label} (-5 на бій)`
             );
         }
 
@@ -1348,19 +1575,19 @@
             if (!p || !p.genderPenalty || !canEditChar(p)) return;
             updateRoom(
                 { [`players.${pid}.genderPenalty`]: false },
-                `${p.avatar || "⚔️"} ${p.name} зняв(ла) штраф -5 після бою`
+                `${p.name} зняв(ла) штраф -5 після бою`
             );
         }
 
-        // Universal Curses (ANY player can add/remove on ANY character)
-        function addCurseToPlayer(pid, icon, title, subtext) {
+        // Universal Curses
+        function addCurseToPlayer(pid, icon, color, title, subtext) {
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             const existing = Array.isArray(p.curses) ? p.curses : [];
-            const newCurse = { id: generateId("c"), icon, title, subtext };
+            const newCurse = { id: generateId("c"), icon, color, title, subtext };
             updateRoom(
                 { [`players.${pid}.curses`]: [...existing, newCurse] },
-                `⚡ На ${p.name} накладено прокляття: ${icon} ${title}`
+                `На ${p.name} накладено прокляття: ${title}`
             );
             curseModal.classList.add("hidden");
         }
@@ -1372,7 +1599,7 @@
             const next = p.curses.filter(c => c.id !== curseId);
             updateRoom(
                 { [`players.${pid}.curses`]: next },
-                `✨ З ${p.name} знято прокляття: ${target ? target.icon + " " + target.title : ""}`
+                `З ${p.name} знято прокляття: ${target ? target.title : ""}`
             );
         }
 
@@ -1381,7 +1608,7 @@
             if (!p || !canEditChar(p)) return;
             updateRoom(
                 { [`players.${pid}`]: deleteField() },
-                `🗑️ Персонажа ${p.name} видалено`
+                `Персонажа ${p.name} видалено`
             );
         }
 
@@ -1391,14 +1618,15 @@
             const entries = Object.entries(currentRoomData.players);
             if (!entries.length) return;
 
+            const winLvl = getWinLevel();
             const patch = {};
             const winners = [];
 
             entries.forEach(([pid, p]) => {
                 const lvl = Number(p.level ?? 1);
-                if (lvl >= 10) {
+                if (lvl >= winLvl) {
                     patch[`players.${pid}.wins`] = Number(p.wins ?? 0) + 1;
-                    winners.push(`${p.avatar || "👑"} ${p.name}`);
+                    winners.push(p.name);
                 }
                 patch[`players.${pid}.level`] = 1;
                 patch[`players.${pid}.gear`] = 0;
@@ -1407,11 +1635,11 @@
             });
 
             const logText = winners.length
-                ? `🏆 Нова гра! Перемогу зараховано: ${winners.join(", ")} (+1 👑)`
-                : "🔄 Нова гра: всі на 1 рівні, шмотки 0, прокляття знято";
+                ? `Нова гра! Перемогу зараховано: ${winners.join(", ")}`
+                : "Нова гра: всі на 1 рівні, шмотки 0, прокляття знято";
 
             updateRoom(patch, logText);
-            showToast(winners.length ? "👑 Перемогу зараховано!" : "Нову гру розпочато!");
+            showToast(winners.length ? "Перемогу зараховано!" : "Нову гру розпочато!");
         }
 
         // --- Render Room ---
@@ -1422,11 +1650,18 @@
             hostBadge.classList.toggle("hidden", !host);
             newGameBtn.classList.toggle("hidden", !host);
 
-            // Active DLC Badges
             const dlc2 = Boolean(currentRoomData?.dlcs?.dlc2);
             dlcBadgesEl.innerHTML = `
-                <span class="bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px] font-bold px-2 py-1 rounded-xl">📦 База</span>
-                ${dlc2 ? `<span class="bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 text-[11px] font-bold px-2 py-1 rounded-xl">🪓 Скажена Сокира</span>` : ""}
+                <span class="rpg-card border text-slate-300 text-[11px] font-bold px-2 py-1 rounded-xl inline-flex items-center gap-1">
+                    <iconify-icon icon="lucide:shield" width="12" height="12" class="text-slate-400"></iconify-icon>
+                    <span>База</span>
+                </span>
+                ${dlc2 ? `
+                    <span class="bg-lime-500/15 border border-lime-500/35 text-lime-400 text-[11px] font-bold px-2 py-1 rounded-xl inline-flex items-center gap-1">
+                        <iconify-icon icon="game-icons:battle-axe" width="13" height="13"></iconify-icon>
+                        <span>Скажена Сокира</span>
+                    </span>
+                ` : ""}
             `;
 
             renderOnlineUsers();
@@ -1461,6 +1696,7 @@
                 return (a[1].createdAt || 0) - (b[1].createdAt || 0);
             });
 
+            const winLvl = getWinLevel();
             playersGrid.innerHTML = "";
 
             entries.forEach(([id, p]) => {
@@ -1469,39 +1705,51 @@
                 const gear = Number(p.gear ?? 0);
                 const power = getCombatPower(p);
                 const wins = Number(p.wins ?? 0);
-                const isWinner = level >= 10;
+                const isWinner = level >= winLvl;
                 const isPinned = pinnedIds.includes(id);
-                const colorObj = COLORS.find(c => c.id === p.color) || COLORS[0];
+                const colorHex = getColorHex(p.color);
                 const gearStr = gear > 0 ? `+${gear}` : `${gear}`;
 
                 const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
                 const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
-                const racesDisplay = racesArr.map(rn => { const o = findRaceObj(rn); return `${o.icon} ${o.name}`; }).join(" / ");
-                const classesDisplay = classesArr.map(cn => { const o = findClassObj(cn); return `${o.icon} ${o.name}`; }).join(" / ");
 
-                const genderIcon = p.gender === "F" ? "♀" : "♂";
+                const racesHtml = racesArr.map(rn => {
+                    const o = findRaceObj(rn);
+                    return `<span class="inline-flex items-center gap-1"><iconify-icon icon="${o.icon}" width="13" height="13" style="color:${o.color};"></iconify-icon><span>${escapeHtml(o.name)}</span></span>`;
+                }).join(" / ");
+
+                const classesHtml = classesArr.map(cn => {
+                    const o = findClassObj(cn);
+                    return `<span class="inline-flex items-center gap-1"><iconify-icon icon="${o.icon}" width="13" height="13" style="color:${o.color};"></iconify-icon><span>${escapeHtml(o.name)}</span></span>`;
+                }).join(" / ");
+
+                const genderIcon = p.gender === "F" ? "game-icons:female" : "game-icons:male";
+                const genderColor = p.gender === "F" ? "#f472b6" : "#38bdf8";
                 const curses = Array.isArray(p.curses) ? p.curses : [];
 
                 const card = document.createElement("article");
-                card.className = `bg-zinc-900 border border-zinc-800 border-t-[5px] rounded-3xl p-4 sm:p-5 flex flex-col justify-between shadow-xl transition-all ${isWinner ? "winner-card" : ""}`;
-                if (!isWinner) card.style.borderTopColor = colorObj.hex;
+                card.className = `rpg-card border border-t-[4px] rounded-3xl p-4 sm:p-5 flex flex-col justify-between shadow-xl transition-all ${isWinner ? "winner-card" : ""}`;
+                if (!isWinner) card.style.borderTopColor = colorHex;
 
                 const badgesHtml = (p.genderPenalty || curses.length) ? `
                     <div class="mb-3 flex flex-wrap gap-1.5">
                         ${p.genderPenalty ? (editable ? `
-                            <button type="button" data-action="clear-penalty" data-id="${id}" title="Натисни, щоб зняти штраф після бою" class="bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-400 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1">
-                                <span>⚧ -5 на бій</span>
-                                <span class="opacity-70">✕</span>
+                            <button type="button" data-action="clear-penalty" data-id="${id}" title="Натисни, щоб зняти штраф після бою" class="bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-400 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1.5">
+                                <iconify-icon icon="${genderIcon}" width="13" height="13"></iconify-icon>
+                                <span>-5 на бій</span>
+                                <iconify-icon icon="lucide:x" width="12" height="12" class="opacity-70"></iconify-icon>
                             </button>
                         ` : `
-                            <span class="bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-extrabold px-2.5 py-1 rounded-xl">
-                                ⚧ -5 на бій
+                            <span class="bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-extrabold px-2.5 py-1 rounded-xl inline-flex items-center gap-1.5">
+                                <iconify-icon icon="${genderIcon}" width="13" height="13"></iconify-icon>
+                                <span>-5 на бій</span>
                             </span>
                         `) : ""}
                         ${curses.map(c => `
-                            <button type="button" data-action="remove-curse" data-id="${id}" data-curse-id="${escapeHtml(c.id)}" title="Натисни, щоб зняти прокляття" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1 text-left">
-                                <span>${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.title)}${c.subtext ? ` <span class="font-semibold opacity-80">(${escapeHtml(c.subtext)})</span>` : ""}</span>
-                                <span class="opacity-70 shrink-0">✕</span>
+                            <button type="button" data-action="remove-curse" data-id="${id}" data-curse-id="${escapeHtml(c.id)}" title="Натисни, щоб зняти прокляття" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-200 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1.5 text-left">
+                                ${renderCurseIcon(c.icon, c.color || "#c084fc")}
+                                <span>${escapeHtml(c.title)}${c.subtext ? ` <span class="font-semibold opacity-75">(${escapeHtml(c.subtext)})</span>` : ""}</span>
+                                <iconify-icon icon="lucide:x" width="12" height="12" class="opacity-70 shrink-0"></iconify-icon>
                             </button>
                         `).join("")}
                     </div>
@@ -1511,30 +1759,33 @@
                     <!-- Card Header -->
                     <div class="flex items-start justify-between gap-2 mb-3">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="text-2xl sm:text-3xl shrink-0">${p.avatar || "⚔️"}</div>
+                            ${renderAvatarBadge(p.avatar, colorHex, 44, 25)}
                             <div class="min-w-0">
                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                    <h3 class="text-lg font-extrabold truncate">${escapeHtml(p.name)}</h3>
-                                    ${!editable ? `<span title="Тільки власник або Хост може змінювати статси" class="text-xs text-zinc-500">🔒</span>` : ""}
-                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[11px] font-black px-2 py-0.5 rounded-full">👑 ${wins}</span>` : ""}
-                                    ${isWinner ? `<span class="bg-amber-500 text-zinc-950 text-[11px] font-black px-2 py-0.5 rounded-full">🏆 10!</span>` : ""}
+                                    <h3 class="text-lg font-extrabold truncate text-slate-100">${escapeHtml(p.name)}</h3>
+                                    ${!editable ? `<span title="Тільки власник або Хост може змінювати статси" class="text-slate-500 inline-flex"><iconify-icon icon="lucide:lock" width="13" height="13"></iconify-icon></span>` : ""}
+                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[11px] font-black px-2 py-0.5 rounded-full inline-flex items-center gap-1"><iconify-icon icon="lucide:crown" width="11" height="11"></iconify-icon>${wins}</span>` : ""}
+                                    ${isWinner ? `<span class="bg-amber-500 text-slate-950 text-[11px] font-black px-2 py-0.5 rounded-full inline-flex items-center gap-1"><iconify-icon icon="lucide:crown" width="11" height="11"></iconify-icon>${winLvl}!</span>` : ""}
                                 </div>
-                                <button type="button" data-action="show-rc-info" data-id="${id}" title="Натисни, щоб переглянути здібності" class="text-left text-xs text-zinc-400 hover:text-amber-400 transition cursor-pointer mt-0.5 block truncate max-w-[210px]">
-                                    ${escapeHtml(racesDisplay)} • ${escapeHtml(classesDisplay)}
+                                <button type="button" data-action="show-rc-info" data-id="${id}" title="Натисни, щоб переглянути здібності" class="text-left text-xs text-slate-400 hover:text-amber-400 transition cursor-pointer mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                    ${racesHtml}
+                                    <span class="opacity-40">•</span>
+                                    ${classesHtml}
                                 </button>
                             </div>
                         </div>
 
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" data-action="pin-player" data-id="${id}" title="${isPinned ? "Відкріпити" : "Це я (закріпити зверху)"}" class="border px-2 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center transition active:scale-95 cursor-pointer ${isPinned ? "bg-amber-500 text-zinc-950 border-transparent" : "bg-zinc-800 hover:bg-zinc-700 border-zinc-700 text-zinc-200"}">
-                                📌${isPinned ? " Я" : ""}
+                            <button type="button" data-action="pin-player" data-id="${id}" title="${isPinned ? "Відкріпити" : "Це я (закріпити зверху)"}" class="border px-2 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition active:scale-95 cursor-pointer ${isPinned ? "bg-amber-500 text-slate-950 border-transparent" : "bg-slate-800/80 hover:bg-slate-700 border-slate-700 text-slate-300"}">
+                                <iconify-icon icon="lucide:pin" width="13" height="13"></iconify-icon>
+                                ${isPinned ? "<span>Я</span>" : ""}
                             </button>
-                            <button type="button" data-action="toggle-gender" data-id="${id}" ${!editable ? "disabled" : ""} title="${editable ? "Змінити стать (-5 на бій)" : "Заблоковано 🔒"}" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 w-8 h-8 rounded-xl font-bold text-base flex items-center justify-center transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer">
-                                ${genderIcon}
+                            <button type="button" data-action="toggle-gender" data-id="${id}" ${!editable ? "disabled" : ""} title="${editable ? "Змінити стать (-5 на бій)" : "Заблоковано"}" class="bg-slate-800/80 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer">
+                                <iconify-icon icon="${genderIcon}" width="16" height="16" style="color:${genderColor};"></iconify-icon>
                             </button>
                             ${editable ? `
-                                <button type="button" data-action="edit-player" data-id="${id}" title="Редагувати персонажа" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-95 cursor-pointer">
-                                    ✏️
+                                <button type="button" data-action="edit-player" data-id="${id}" title="Редагувати персонажа" class="bg-slate-800/80 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl text-slate-300 flex items-center justify-center transition active:scale-95 cursor-pointer">
+                                    <iconify-icon icon="lucide:pencil" width="14" height="14"></iconify-icon>
                                 </button>
                             ` : ""}
                         </div>
@@ -1543,39 +1794,49 @@
                     ${badgesHtml}
 
                     <!-- Total Combat Strength -->
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl py-3 px-3 text-center mb-3.5">
-                        <div class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">БОЙОВА СИЛА</div>
-                        <div class="text-5xl font-black text-amber-400 tabular-nums leading-none mt-0.5">${power}</div>
+                    <div class="rpg-surface border rounded-2xl py-3 px-3 text-center mb-3.5">
+                        <div class="text-[11px] font-bold uppercase tracking-widest text-slate-400">БОЙОВА СИЛА</div>
+                        <div class="text-5xl font-black text-amber-400 tabular-nums leading-none mt-1">${power}</div>
                     </div>
 
                     <!-- Level & Gear Controls -->
                     <div class="space-y-2.5 mb-3.5">
-                        <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-2xl p-1.5">
-                            <button type="button" data-action="level-minus" data-id="${id}" ${(!editable || level <= 1) ? "disabled" : ""} class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">−</button>
+                        <div class="flex items-center justify-between rpg-surface border rounded-2xl p-1.5">
+                            <button type="button" data-action="level-minus" data-id="${id}" ${(!editable || level <= 1) ? "disabled" : ""} class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 w-12 h-12 rounded-xl flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">
+                                <iconify-icon icon="lucide:minus" width="22" height="22"></iconify-icon>
+                            </button>
                             <div class="text-center">
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Рівень (1–10)</div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Рівень (1–${winLvl})</div>
                                 <div class="text-2xl font-black tabular-nums leading-tight">${level}</div>
                             </div>
-                            <button type="button" data-action="level-plus" data-id="${id}" ${(!editable || level >= 10) ? "disabled" : ""} class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">+</button>
+                            <button type="button" data-action="level-plus" data-id="${id}" ${(!editable || level >= winLvl) ? "disabled" : ""} class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 w-12 h-12 rounded-xl flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">
+                                <iconify-icon icon="lucide:plus" width="22" height="22"></iconify-icon>
+                            </button>
                         </div>
 
-                        <div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-2xl p-1.5">
-                            <button type="button" data-action="gear-minus" data-id="${id}" ${!editable ? "disabled" : ""} class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">−</button>
+                        <div class="flex items-center justify-between rpg-surface border rounded-2xl p-1.5">
+                            <button type="button" data-action="gear-minus" data-id="${id}" ${!editable ? "disabled" : ""} class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 w-12 h-12 rounded-xl flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">
+                                <iconify-icon icon="lucide:minus" width="22" height="22"></iconify-icon>
+                            </button>
                             <div class="text-center">
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Шмотки</div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Шмотки</div>
                                 <div class="text-2xl font-black tabular-nums leading-tight">${gearStr}</div>
                             </div>
-                            <button type="button" data-action="gear-plus" data-id="${id}" ${!editable ? "disabled" : ""} class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">+</button>
+                            <button type="button" data-action="gear-plus" data-id="${id}" ${!editable ? "disabled" : ""} class="bg-slate-800/90 hover:bg-slate-700 border border-slate-700 w-12 h-12 rounded-xl flex items-center justify-center active:scale-95 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer select-none">
+                                <iconify-icon icon="lucide:plus" width="22" height="22"></iconify-icon>
+                            </button>
                         </div>
                     </div>
 
                     <!-- Footer Actions -->
                     <div class="grid grid-cols-2 gap-2">
-                        <button type="button" data-action="edit-rc" data-id="${id}" ${!editable ? "disabled" : ""} class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer truncate">
-                            ${editable ? "🧝 Раса / Клас" : "🔒 Раса / Клас"}
+                        <button type="button" data-action="edit-rc" data-id="${id}" ${!editable ? "disabled" : ""} class="bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-1.5 truncate">
+                            <iconify-icon icon="${editable ? "lucide:swords" : "lucide:lock"}" width="14" height="14" class="${editable ? "text-amber-400" : "text-slate-400"}"></iconify-icon>
+                            <span>Раса / Клас</span>
                         </button>
-                        <button type="button" data-action="open-curse" data-id="${id}" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
-                            ⚡ Прокляття
+                        <button type="button" data-action="open-curse" data-id="${id}" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 truncate">
+                            <iconify-icon icon="game-icons:skull-crossed-bones" width="15" height="15"></iconify-icon>
+                            <span>Прокляття</span>
                         </button>
                     </div>
                 `;
@@ -1591,16 +1852,17 @@
             const list = Object.values(playersMap);
 
             if (!list.length) {
-                scoreboardList.innerHTML = `<div class="col-span-full text-center text-zinc-500 py-16 text-lg font-bold">У кімнаті поки немає гравців</div>`;
+                scoreboardList.innerHTML = `<div class="col-span-full text-center text-slate-500 py-16 text-lg font-bold">У кімнаті поки немає гравців</div>`;
                 return;
             }
 
-            // Sort by Level DESC, then Combat Power DESC
             list.sort((a, b) => {
                 const lvlDiff = Number(b.level ?? 1) - Number(a.level ?? 1);
                 if (lvlDiff !== 0) return lvlDiff;
                 return getCombatPower(b) - getCombatPower(a);
             });
+
+            const winLvl = getWinLevel();
 
             scoreboardList.innerHTML = list.map((p, idx) => {
                 const level = Number(p.level ?? 1);
@@ -1608,45 +1870,46 @@
                 const power = getCombatPower(p);
                 const wins = Number(p.wins ?? 0);
                 const gearStr = gear > 0 ? `+${gear}` : `${gear}`;
-                const colorObj = COLORS.find(c => c.id === p.color) || COLORS[0];
+                const colorHex = getColorHex(p.color);
                 const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
                 const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
-                const rcIcons = [
-                    ...racesArr.map(r => findRaceObj(r).icon),
-                    ...classesArr.filter(c => c !== "Без класу").map(c => findClassObj(c).icon)
-                ].join(" ");
-                const curses = Array.isArray(p.curses) ? p.curses : [];
 
-                const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+                const rcIconsHtml = [
+                    ...racesArr.map(r => { const o = findRaceObj(r); return `<iconify-icon icon="${o.icon}" width="16" height="16" style="color:${o.color};"></iconify-icon>`; }),
+                    ...classesArr.filter(c => c !== "Без класу").map(c => { const o = findClassObj(c); return `<iconify-icon icon="${o.icon}" width="16" height="16" style="color:${o.color};"></iconify-icon>`; })
+                ].join("");
+
+                const curses = Array.isArray(p.curses) ? p.curses : [];
+                const rankColor = idx === 0 ? "text-amber-400" : idx === 1 ? "text-slate-300" : idx === 2 ? "text-orange-400" : "text-slate-500";
 
                 return `
-                    <div class="bg-zinc-900 border border-zinc-800 border-l-[6px] rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-3 shadow-xl ${level >= 10 ? "winner-card" : ""}" style="border-left-color: ${colorObj.hex};">
+                    <div class="rpg-card border border-l-[6px] rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-3 shadow-xl ${level >= winLvl ? "winner-card" : ""}" style="border-left-color:${colorHex};">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="text-xl sm:text-2xl font-black text-zinc-400 w-8 text-center shrink-0">${medal}</div>
-                            <div class="text-3xl sm:text-4xl shrink-0">${p.avatar || "⚔️"}</div>
+                            <div class="text-lg sm:text-xl font-black ${rankColor} w-7 text-center shrink-0">#${idx + 1}</div>
+                            ${renderAvatarBadge(p.avatar, colorHex, 48, 28)}
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <span class="text-lg sm:text-xl font-black truncate">${escapeHtml(p.name)}</span>
-                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-black px-2 py-0.5 rounded-full">👑 ${wins}</span>` : ""}
+                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-black px-2 py-0.5 rounded-full inline-flex items-center gap-1"><iconify-icon icon="lucide:crown" width="12" height="12"></iconify-icon>${wins}</span>` : ""}
                                 </div>
-                                <div class="text-xs sm:text-sm text-zinc-400 font-semibold mt-0.5 flex items-center gap-2 flex-wrap">
-                                    <span>${rcIcons}</span>
+                                <div class="text-xs sm:text-sm text-slate-400 font-semibold mt-0.5 flex items-center gap-2 flex-wrap">
+                                    <span class="inline-flex items-center gap-1">${rcIconsHtml}</span>
                                     <span>•</span>
-                                    <span>Рівень <strong class="text-zinc-100">${level}</strong></span>
+                                    <span>Рівень <strong class="text-slate-100">${level}</strong></span>
                                     <span>•</span>
-                                    <span>Шмотки <strong class="text-zinc-100">${gearStr}</strong></span>
+                                    <span>Шмотки <strong class="text-slate-100">${gearStr}</strong></span>
                                 </div>
                                 ${(p.genderPenalty || curses.length) ? `
                                     <div class="flex flex-wrap gap-1 mt-1.5">
-                                        ${p.genderPenalty ? `<span class="bg-red-500/20 text-red-400 text-[11px] font-bold px-2 py-0.5 rounded-lg">⚧ -5</span>` : ""}
-                                        ${curses.map(c => `<span class="bg-purple-500/20 text-purple-300 text-[11px] font-bold px-2 py-0.5 rounded-lg">${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.title)}</span>`).join("")}
+                                        ${p.genderPenalty ? `<span class="bg-red-500/20 text-red-400 text-[11px] font-bold px-2 py-0.5 rounded-lg">-5 стать</span>` : ""}
+                                        ${curses.map(c => `<span class="bg-purple-500/20 text-purple-200 text-[11px] font-bold px-2 py-0.5 rounded-lg inline-flex items-center gap-1">${renderCurseIcon(c.icon, c.color || "#c084fc")}<span>${escapeHtml(c.title)}</span></span>`).join("")}
                                     </div>
                                 ` : ""}
                             </div>
                         </div>
 
-                        <div class="text-right shrink-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 min-w-[74px]">
-                            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Сила</div>
+                        <div class="text-right shrink-0 rpg-surface border rounded-2xl px-3.5 py-2 min-w-[74px]">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Сила</div>
                             <div class="text-3xl sm:text-4xl font-black text-amber-400 tabular-nums leading-none mt-0.5">${power}</div>
                         </div>
                     </div>
@@ -1656,13 +1919,13 @@
 
         function renderLogs(logs) {
             if (!logs.length) {
-                logList.innerHTML = `<p class="text-zinc-500 text-center py-8">Поки що все тихо...</p>`;
+                logList.innerHTML = `<p class="text-slate-500 text-center py-8">Поки що все тихо...</p>`;
                 return;
             }
             logList.innerHTML = logs.map(item => `
-                <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3 flex items-start gap-2.5">
-                    <span class="font-mono text-xs font-bold text-zinc-500 shrink-0 mt-0.5">${escapeHtml(item.time || "")}</span>
-                    <span class="text-zinc-200 leading-snug">${escapeHtml(item.text || "")}</span>
+                <div class="rpg-surface border rounded-2xl p-3 flex items-start gap-2.5">
+                    <span class="font-mono text-xs font-bold text-slate-500 shrink-0 mt-0.5">${escapeHtml(item.time || "")}</span>
+                    <span class="text-slate-200 leading-snug">${escapeHtml(item.text || "")}</span>
                 </div>
             `).join("");
         }
@@ -1672,8 +1935,8 @@
             const isFlow = tab === "flow";
             tabFlowContent.classList.toggle("hidden", !isFlow);
             tabDisputesContent.classList.toggle("hidden", isFlow);
-            tabFlowBtn.className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${isFlow ? "bg-amber-500 text-zinc-950" : "text-zinc-400"}`;
-            tabDisputesBtn.className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${!isFlow ? "bg-amber-500 text-zinc-950" : "text-zinc-400"}`;
+            tabFlowBtn.className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${isFlow ? "bg-amber-500 text-slate-950" : "text-slate-400"}`;
+            tabDisputesBtn.className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${!isFlow ? "bg-amber-500 text-slate-950" : "text-slate-400"}`;
         }
 
         // --- Quick Ability Tooltip Modal ---
@@ -1681,7 +1944,7 @@
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             rcInfoPlayerId = pid;
-            rcInfoTitle.textContent = `${p.avatar || "⚔️"} ${p.name}`;
+            rcInfoTitle.innerHTML = `${renderAvatarBadge(p.avatar, getColorHex(p.color), 32, 18)}<span>${escapeHtml(p.name)}</span>`;
 
             const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
             const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
@@ -1689,9 +1952,12 @@
             const racesHtml = racesArr.map(rn => {
                 const o = findRaceObj(rn);
                 return `
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
-                        <div class="font-extrabold text-sm text-amber-400">${o.icon} ${escapeHtml(o.name)}</div>
-                        <div class="text-zinc-300 text-xs mt-1 leading-snug">${escapeHtml(o.desc)}</div>
+                    <div class="rpg-surface border rounded-2xl p-3">
+                        <div class="font-extrabold text-sm flex items-center gap-2" style="color:${o.color};">
+                            <iconify-icon icon="${o.icon}" width="18" height="18"></iconify-icon>
+                            <span>${escapeHtml(o.name)}</span>
+                        </div>
+                        <div class="text-slate-300 text-xs mt-1 leading-snug">${escapeHtml(o.desc)}</div>
                     </div>
                 `;
             }).join("");
@@ -1699,9 +1965,12 @@
             const classesHtml = classesArr.map(cn => {
                 const o = findClassObj(cn);
                 return `
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
-                        <div class="font-extrabold text-sm text-purple-300">${o.icon} ${escapeHtml(o.name)}</div>
-                        <div class="text-zinc-300 text-xs mt-1 leading-snug">${escapeHtml(o.desc)}</div>
+                    <div class="rpg-surface border rounded-2xl p-3">
+                        <div class="font-extrabold text-sm flex items-center gap-2" style="color:${o.color};">
+                            <iconify-icon icon="${o.icon}" width="18" height="18"></iconify-icon>
+                            <span>${escapeHtml(o.name)}</span>
+                        </div>
+                        <div class="text-slate-300 text-xs mt-1 leading-snug">${escapeHtml(o.desc)}</div>
                     </div>
                 `;
             }).join("");
@@ -1719,7 +1988,7 @@
                 if (!canEditChar(p)) return;
                 playerModalTitle.textContent = "Редагувати персонажа";
                 modalPlayerName.value = p.name || "";
-                modalAvatar = p.avatar || AVATARS[0];
+                modalAvatar = AVATARS.includes(p.avatar) ? p.avatar : AVATARS[0];
                 modalColor = p.color || COLORS[0].id;
                 modalDeletePlayerBtn.classList.remove("hidden");
             } else {
@@ -1747,7 +2016,7 @@
                         [`players.${editingPlayerId}.avatar`]: modalAvatar,
                         [`players.${editingPlayerId}.color`]: modalColor
                     },
-                    `✏️ Оновлено профіль ${modalAvatar} ${name}`
+                    `Оновлено профіль ${name}`
                 );
             } else {
                 const pid = generateId("p");
@@ -1771,7 +2040,7 @@
                             createdAt: Date.now()
                         }
                     },
-                    `➕ Додано персонажа ${modalAvatar} ${name}`
+                    `Додано персонажа ${name}`
                 );
             }
             playerModal.classList.add("hidden");
@@ -1782,7 +2051,7 @@
             const p = currentRoomData?.players?.[pid];
             if (!p || !canEditChar(p)) return;
             rcPlayerId = pid;
-            rcModalTitle.textContent = `${p.avatar || "⚔️"} ${p.name}`;
+            rcModalTitle.textContent = p.name;
             rcHalfBreed = Boolean(p.halfBreed);
             rcSelectedRaces = Array.isArray(p.races) && p.races.length ? [...p.races] : ["Людина"];
             rcSuperMunchkin = Boolean(p.superMunchkin);
@@ -1801,12 +2070,17 @@
                 const active = rcSelectedRaces.includes(raceObj.name);
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.className = `w-full text-left py-2.5 px-3.5 rounded-2xl border transition cursor-pointer ${
-                    active ? "bg-amber-500 text-zinc-950 border-transparent shadow-sm" : "bg-zinc-950 border-zinc-800 hover:border-amber-500/50 text-zinc-100"
+                btn.className = `w-full text-left py-2.5 px-3.5 rounded-2xl border transition cursor-pointer flex items-start gap-3 ${
+                    active ? "bg-slate-800/90 border-amber-500 shadow-sm" : "rpg-surface hover:border-slate-600 text-slate-100"
                 }`;
                 btn.innerHTML = `
-                    <div class="font-extrabold text-sm">${raceObj.icon} ${escapeHtml(raceObj.name)}</div>
-                    <div class="text-xs mt-0.5 ${active ? "text-zinc-900 font-medium" : "text-zinc-400"} leading-snug">${escapeHtml(raceObj.desc)}</div>
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5" style="background:${raceObj.color}1f; border:1px solid ${raceObj.color}44;">
+                        <iconify-icon icon="${raceObj.icon}" width="20" height="20" style="color:${raceObj.color}; filter:drop-shadow(0 0 5px ${raceObj.color}70);"></iconify-icon>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-sm ${active ? "text-amber-400" : "text-slate-100"}">${escapeHtml(raceObj.name)}</div>
+                        <div class="text-xs mt-0.5 text-slate-400 leading-snug">${escapeHtml(raceObj.desc)}</div>
+                    </div>
                 `;
                 btn.onclick = () => {
                     if (rcHalfBreed) {
@@ -1829,12 +2103,17 @@
                 const active = rcSelectedClasses.includes(clsObj.name);
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.className = `w-full text-left py-2.5 px-3.5 rounded-2xl border transition cursor-pointer ${
-                    active ? "bg-amber-500 text-zinc-950 border-transparent shadow-sm" : "bg-zinc-950 border-zinc-800 hover:border-amber-500/50 text-zinc-100"
+                btn.className = `w-full text-left py-2.5 px-3.5 rounded-2xl border transition cursor-pointer flex items-start gap-3 ${
+                    active ? "bg-slate-800/90 border-amber-500 shadow-sm" : "rpg-surface hover:border-slate-600 text-slate-100"
                 }`;
                 btn.innerHTML = `
-                    <div class="font-extrabold text-sm">${clsObj.icon} ${escapeHtml(clsObj.name)}</div>
-                    <div class="text-xs mt-0.5 ${active ? "text-zinc-900 font-medium" : "text-zinc-400"} leading-snug">${escapeHtml(clsObj.desc)}</div>
+                    <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5" style="background:${clsObj.color}1f; border:1px solid ${clsObj.color}44;">
+                        <iconify-icon icon="${clsObj.icon}" width="20" height="20" style="color:${clsObj.color}; filter:drop-shadow(0 0 5px ${clsObj.color}70);"></iconify-icon>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-extrabold text-sm ${active ? "text-amber-400" : "text-slate-100"}">${escapeHtml(clsObj.name)}</div>
+                        <div class="text-xs mt-0.5 text-slate-400 leading-snug">${escapeHtml(clsObj.desc)}</div>
+                    </div>
                 `;
                 btn.onclick = () => {
                     if (rcSuperMunchkin && clsObj.name !== "Без класу") {
@@ -1865,7 +2144,7 @@
                     [`players.${rcPlayerId}.superMunchkin`]: rcSuperMunchkin,
                     [`players.${rcPlayerId}.classes`]: rcSelectedClasses
                 },
-                `🧝 ${p.name}: ${rcSelectedRaces.join("/")} • ${rcSelectedClasses.join("/")}`
+                `${p.name}: ${rcSelectedRaces.join("/")} • ${rcSelectedClasses.join("/")}`
             );
             rcModal.classList.add("hidden");
         }
@@ -1875,7 +2154,7 @@
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             cursePlayerId = pid;
-            curseModalTitle.textContent = `⚡ Прокляття: ${p.name}`;
+            curseModalTitle.innerHTML = `<iconify-icon icon="game-icons:skull-crossed-bones" width="20" height="20" style="color:#c084fc;"></iconify-icon><span>Прокляття: ${escapeHtml(p.name)}</span>`;
             customCurseInput.value = "";
             curseModal.classList.remove("hidden");
         }
@@ -1897,18 +2176,30 @@
         });
         roomCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom(); });
 
-        // QR-Code & Invite Modal (triggered by clicking Room Code)
+        // QR-Code Modal (using QRCode.js)
         document.getElementById("open-qr-btn").addEventListener("click", () => {
             const shareUrl = getRoomShareUrl();
             qrModalCode.textContent = currentRoomCode || "----";
-            qrCodeImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(shareUrl)}`;
+            qrCodeContainer.innerHTML = "";
+            try {
+                new QRCode(qrCodeContainer, {
+                    text: shareUrl,
+                    width: 216,
+                    height: 216,
+                    colorDark: "#0b0d14",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } catch {
+                qrCodeContainer.innerHTML = `<div class="text-slate-900 text-xs font-bold p-4">Код: ${escapeHtml(currentRoomCode)}</div>`;
+            }
             qrModal.classList.remove("hidden");
         });
         document.getElementById("close-qr-btn").addEventListener("click", () => qrModal.classList.add("hidden"));
         qrModal.addEventListener("click", (e) => { if (e.target === qrModal) qrModal.classList.add("hidden"); });
         document.getElementById("qr-copy-link-btn").addEventListener("click", () => copyToClipboard(getRoomShareUrl()));
 
-        // Загальне табло (Scoreboard Modal)
+        // Scoreboard Modal
         document.getElementById("open-scoreboard-btn").addEventListener("click", () => {
             renderScoreboard();
             scoreboardModal.classList.remove("hidden");
@@ -1919,9 +2210,10 @@
 
         newGameBtn.addEventListener("click", () => {
             if (!isHost()) return;
+            const winLvl = getWinLevel();
             openConfirmModal(
-                "🔄 Нова гра?",
-                "Гравцям із 10 рівнем додасться +1 👑. Усі рівні скинуться до 1, шмотки до 0, а прокляття та штрафи знімуться.",
+                "Нова гра?",
+                `Гравцям із ${winLvl} рівнем додасться +1 перемога. Усі рівні скинуться до 1, шмотки до 0, а прокляття та штрафи знімуться.`,
                 "Почати нову гру",
                 triggerNewGame
             );
@@ -1958,15 +2250,15 @@
         document.getElementById("close-curse-btn").addEventListener("click", () => curseModal.classList.add("hidden"));
         curseModal.addEventListener("click", (e) => { if (e.target === curseModal) curseModal.classList.add("hidden"); });
         document.getElementById("add-curse-chicken").addEventListener("click", () => {
-            addCurseToPlayer(cursePlayerId, "🐔", "Курка на голові", "-1 до кидків");
+            addCurseToPlayer(cursePlayerId, "game-icons:rooster", "#facc15", "Курка на голові", "-1 на змивку");
         });
         document.getElementById("add-curse-mirror").addEventListener("click", () => {
-            addCurseToPlayer(cursePlayerId, "🪞", "Зле дзеркало", "без шмоток, крім броні");
+            addCurseToPlayer(cursePlayerId, "game-icons:shattered-glass", "#22d3ee", "Зле дзеркало", "без шмоток, крім броні");
         });
         document.getElementById("add-curse-custom-btn").addEventListener("click", () => {
             const text = customCurseInput.value.trim();
             if (!text) { customCurseInput.focus(); return; }
-            addCurseToPlayer(cursePlayerId, "⚡", text, "");
+            addCurseToPlayer(cursePlayerId, "game-icons:skull-crossed-bones", "#c084fc", text, "");
         });
         customCurseInput.addEventListener("keydown", (e) => {
             if (e.key === "Enter") document.getElementById("add-curse-custom-btn").click();
