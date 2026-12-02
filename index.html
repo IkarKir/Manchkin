@@ -1,13 +1,11 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Манчкін Трекер</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- QRCode.js для генерації QR-коду кімнати -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Шрифт Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,7 +58,7 @@
         }
 
         body {
-            font-family: 'Inter', system-ui, sans-serif;
+            font-family: "Inter", system-ui, sans-serif;
             background-color: var(--bg-page);
             color: var(--text-main);
             -webkit-tap-highlight-color: transparent;
@@ -105,73 +103,322 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-    <!-- Екран завантаження -->
+    <!-- ========================================== -->
+    <!-- ПЕРЕХОПЛЮВАЧ ГЛОБАЛЬНИХ ПОМИЛОК (NON-MODULE) -->
+    <!-- ========================================== -->
+    <script>
+        window.__munchkinStep = "Завантаження скриптів...";
+        window.__showFatalError = function(title, details) {
+            var spinner = document.getElementById("loading-spinner");
+            var statusEl = document.getElementById("loading-status");
+            var errorBox = document.getElementById("loading-error-box");
+            var errorTitle = document.getElementById("loading-error-title");
+            var errorDetails = document.getElementById("loading-error-details");
+            var screen = document.getElementById("loading-screen");
+
+            if (screen) screen.classList.remove("hidden");
+            if (spinner) spinner.classList.add("hidden");
+            if (statusEl) statusEl.classList.add("hidden");
+            if (errorBox) errorBox.classList.remove("hidden");
+            if (errorTitle) errorTitle.textContent = title || "Критична помилка";
+            if (errorDetails) {
+                errorDetails.textContent = "Етап: " + (window.__munchkinStep || "Невідомо") + "\n" + (details || "Невідома помилка");
+            }
+        };
+
+        window.onerror = function(message, source, lineno, colno) {
+            window.__showFatalError("Помилка скрипту", message + " (рядок " + lineno + ":" + colno + ")");
+            return false;
+        };
+
+        window.onunhandledrejection = function(event) {
+            var reason = event && event.reason ? (event.reason.message || String(event.reason)) : "Невідома асинхронна помилка";
+            window.__showFatalError("Помилка підключення", reason);
+        };
+    </script>
+
+    <!-- ========================================== -->
+    <!-- ЕКРАН ЗАВАНТАЖЕННЯ ТА ПОМИЛОК              -->
+    <!-- ========================================== -->
     <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6" style="background-color: var(--bg-page);">
-        <div class="w-10 h-10 border-4 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mb-4"></div>
-        <p class="t-muted text-sm font-medium">Підключення до сервера...</p>
+        <div id="loading-spinner" class="w-11 h-11 border-4 border-amber-500/20 border-t-amber-500 rounded-full animate-spin mb-4"></div>
+        <p id="loading-status" class="t-muted text-sm font-semibold text-center">Ініціалізація...</p>
+
+        <div id="loading-error-box" class="hidden w-full max-w-md t-card border border-red-500/50 rounded-3xl p-5 text-center mt-2">
+            <div class="text-3xl mb-2">⚠️</div>
+            <h2 id="loading-error-title" class="text-red-500 font-black text-lg mb-2">Помилка підключення</h2>
+            <pre id="loading-error-details" class="text-left text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-2xl p-3 mb-4 whitespace-pre-wrap break-words font-mono"></pre>
+            <button onclick="window.location.reload()" class="w-full t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
+                🔄 Спробувати ще раз
+            </button>
+        </div>
     </div>
 
     <!-- ========================================== -->
-    <!-- МОДАЛКА: ПАМ'ЯТКА ХОДУ (БЛОК-СХЕМА)        -->
+    <!-- ЕКРАН ЛОБІ                                 -->
+    <!-- ========================================== -->
+    <main id="lobby-screen" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-md t-card border rounded-3xl p-5 sm:p-7">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-3xl">⚔️</span>
+                    <div>
+                        <h1 class="text-2xl font-black tracking-tight leading-none">Манчкін Трекер</h1>
+                        <p class="t-muted text-xs font-medium mt-1">Жива синхронізація партії</p>
+                    </div>
+                </div>
+                <button id="lobby-theme-btn" type="button" class="t-btn-sec border px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95 cursor-pointer">
+                    <span class="theme-label">📜 Пергамент</span>
+                </button>
+            </div>
+
+            <!-- Ім'я гравця -->
+            <div class="mb-4">
+                <label for="player-name-input" class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">Твоє ім'я</label>
+                <input
+                    id="player-name-input"
+                    type="text"
+                    maxlength="20"
+                    placeholder="Наприклад, Олег"
+                    autocomplete="off"
+                    class="w-full t-input border focus:border-amber-500 rounded-2xl px-4 py-3 text-base font-semibold outline-none transition"
+                >
+            </div>
+
+            <!-- Вибір аватарки та кольору -->
+            <div class="mb-4">
+                <label class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">Аватарка</label>
+                <div id="lobby-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-1.5 t-sub border rounded-2xl"></div>
+            </div>
+
+            <div class="mb-5">
+                <label class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">Колір картки</label>
+                <div id="lobby-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2 t-sub border rounded-2xl"></div>
+            </div>
+
+            <!-- Помилка в лобі -->
+            <div id="lobby-error" class="hidden mb-4 bg-red-500/15 border border-red-500/40 text-red-500 text-xs font-bold px-3.5 py-2.5 rounded-xl"></div>
+
+            <!-- Створити кімнату -->
+            <button id="create-room-btn" type="button" class="w-full t-btn-pri font-black py-3.5 rounded-2xl text-base transition active:scale-[0.98] cursor-pointer mb-4 shadow-md">
+                ➕ Створити нову кімнату
+            </button>
+
+            <div class="relative flex items-center justify-center my-4">
+                <div class="border-t w-full" style="border-color: var(--border-main);"></div>
+                <span class="px-3 text-xs font-bold uppercase t-faint shrink-0" style="background-color: var(--bg-card);">або увійти</span>
+                <div class="border-t w-full" style="border-color: var(--border-main);"></div>
+            </div>
+
+            <!-- Увійти за кодом -->
+            <div class="flex gap-2">
+                <input
+                    id="room-code-input"
+                    type="text"
+                    maxlength="4"
+                    placeholder="КОД (4 симв.)"
+                    autocomplete="off"
+                    class="flex-1 t-input border focus:border-amber-500 rounded-2xl px-4 py-3 text-center font-mono font-black text-lg tracking-widest uppercase outline-none transition"
+                >
+                <button id="join-room-btn" type="button" class="t-btn-sec border font-extrabold px-5 py-3 rounded-2xl transition active:scale-95 cursor-pointer">
+                    Увійти
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- ЕКРАН КІМНАТИ                              -->
+    <!-- ========================================== -->
+    <div id="room-screen" class="hidden flex-1 flex flex-col">
+        <!-- Верхня шапка -->
+        <header class="sticky top-0 z-30 t-header border-b backdrop-blur-md">
+            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <!-- Ліва частина: Код + QR + Онлайн -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="copy-link-btn" type="button" title="Натисни, щоб скопіювати посилання на кімнату" class="t-sub hover:border-amber-500 border px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <span class="text-xs t-muted font-bold hidden sm:inline">Кімната</span>
+                        <span id="display-room-code" class="font-mono font-black text-sm sm:text-base tracking-widest t-power">----</span>
+                        <span class="text-xs">📋</span>
+                    </button>
+
+                    <button id="open-qr-btn" type="button" title="QR-код кімнати" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        📱 QR
+                    </button>
+
+                    <button id="open-online-btn" type="button" title="Хто зараз онлайн" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <span class="relative flex h-2.5 w-2.5">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        </span>
+                        <span id="online-count" class="tabular-nums">1</span>
+                    </button>
+                </div>
+
+                <!-- Права частина: Інструменти -->
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                    <button id="open-cheatsheet-btn" type="button" title="Блок-схема ходу" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        ❓ Хід
+                    </button>
+
+                    <button id="open-log-btn" type="button" title="Хроніка ганьби" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        📜 <span class="hidden sm:inline">Хроніка</span>
+                    </button>
+
+                    <button id="toggle-board-btn" type="button" title="Загальне табло" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        📺 Табло
+                    </button>
+
+                    <button id="room-theme-btn" type="button" title="Змінити тему" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        <span class="theme-icon">📜</span>
+                    </button>
+
+                    <button id="open-settings-btn" type="button" title="Меню кімнати" class="t-btn-sec border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        ⚙️
+                    </button>
+                </div>
+            </div>
+
+            <!-- Панель сортування для режиму «Загальне табло» -->
+            <div id="board-sort-controls" class="hidden max-w-7xl mx-auto px-3 sm:px-5 pb-2.5 items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider t-muted">📺 Режим загального табло</span>
+                <div class="flex items-center gap-1 t-sub border p-1 rounded-xl">
+                    <button id="sort-level-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer">За рівнем</button>
+                    <button id="sort-power-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer">За силою</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Швидка панель дій (ховається в режимі табло) -->
+        <div class="hide-in-board max-w-7xl w-full mx-auto px-3 sm:px-5 pt-3 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+                <button id="add-player-btn" type="button" class="t-btn-pri font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition active:scale-95 cursor-pointer">
+                    ➕ Додати гравця
+                </button>
+                <button id="epic-mode-btn" type="button" class="t-btn-sec border font-bold text-xs sm:text-sm px-3 py-2 rounded-xl transition active:scale-95 cursor-pointer">
+                    <span id="epic-mode-label">🛡️ До 10</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Сітка карток гравців -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5">
+            <div id="players-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+            <!-- Порожній стан -->
+            <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-16 px-4">
+                <div class="text-5xl mb-3">🎲</div>
+                <h2 class="text-xl font-black mb-1">У кімнаті поки нікого немає</h2>
+                <p class="t-muted text-sm mb-5">Додай першого манчкіна, щоб почати партію</p>
+                <button id="empty-add-player-btn" type="button" class="t-btn-pri font-bold px-6 py-3 rounded-2xl transition active:scale-95 cursor-pointer">
+                    ➕ Додати гравця
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- ШТОРКА: ХРОНІКА ГАНЬБИ                     -->
+    <!-- ========================================== -->
+    <div id="log-backdrop" class="hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-xs"></div>
+    <aside id="log-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm t-card border-l flex flex-col transition-transform duration-200 drawer-closed">
+        <div class="p-4 border-b flex items-center justify-between" style="border-color: var(--border-main);">
+            <h2 class="text-lg font-black flex items-center gap-2">📜 Хроніка ганьби</h2>
+            <button id="close-log-btn" type="button" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+        </div>
+        <div id="log-list" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs sm:text-sm"></div>
+    </aside>
+
+    <!-- ========================================== -->
+    <!-- МОДАЛКА: ОНЛАЙН ГРАВЦІ                     -->
+    <!-- ========================================== -->
+    <div id="online-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm t-card border rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-black flex items-center gap-2">🟢 Зараз у кімнаті</h2>
+                <button id="close-online-btn" type="button" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <div id="online-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- МОДАЛКА: МЕНЮ КІМНАТИ (НАЛАШТУВАННЯ)       -->
+    <!-- ========================================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm t-card border rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-black">⚙️ Меню кімнати</h2>
+                <button id="close-settings-btn" type="button" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="space-y-2.5">
+                <button id="menu-add-player-btn" type="button" class="w-full t-btn-sec border font-bold py-3 px-4 rounded-2xl text-left flex items-center gap-3 transition active:scale-98 cursor-pointer">
+                    <span>➕</span><span>Додати гравця вручну</span>
+                </button>
+                <button id="menu-epic-btn" type="button" class="w-full t-btn-sec border font-bold py-3 px-4 rounded-2xl text-left flex items-center justify-between transition active:scale-98 cursor-pointer">
+                    <span class="flex items-center gap-3"><span>🔥</span><span>Епічний режим (до 20)</span></span>
+                    <span id="menu-epic-state" class="text-xs font-black px-2 py-0.5 rounded-lg t-sub border">ВИМК</span>
+                </button>
+                <button id="reset-room-btn" type="button" class="w-full t-btn-sec border hover:text-amber-500 font-bold py-3 px-4 rounded-2xl text-left flex items-center gap-3 transition active:scale-98 cursor-pointer">
+                    <span>🔄</span><span>Скинути партію (всі на 1 рівень)</span>
+                </button>
+                <button id="leave-room-btn" type="button" class="w-full bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-red-500 font-bold py-3 px-4 rounded-2xl text-left flex items-center gap-3 transition active:scale-98 cursor-pointer">
+                    <span>🚪</span><span>Вийти з кімнати</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- МОДАЛКА: БЛОК-СХЕМА ХОДУ                   -->
     <!-- ========================================== -->
     <div id="cheatsheet-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
         <div class="w-full max-w-2xl t-card border rounded-3xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">🗺️ Блок-схема ходу</h2>
-                <button id="close-cheatsheet-btn" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <button id="close-cheatsheet-btn" type="button" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
             </div>
 
-            <!-- БЛОК-СХЕМА -->
             <div class="space-y-3 text-xs sm:text-sm">
-
                 <!-- 1. ПОЧАТОК ХОДУ -->
-                <div class="t-sub border-2 border-amber-500/50 rounded-2xl p-3 text-center">
-                    <div class="font-black text-sm sm:text-base">🏁 Початок ходу</div>
-                    <div class="t-muted text-xs mt-0.5">Можна викласти шмотки, зіграти карти, змінити расу/клас</div>
+                <div class="t-sub border-2 border-amber-500/60 rounded-2xl p-3 text-center">
+                    <div class="font-black text-sm sm:text-base">🚪 1. Початок ходу ➔ Відкрий «Двері» у відкриту</div>
+                    <div class="t-muted text-xs mt-0.5">Потягни верхню карту колоди Дверей і покажи всім</div>
                 </div>
 
                 <div class="flex justify-center t-faint font-black text-base leading-none">↓</div>
 
-                <!-- 2. ВИБИЙ ДВЕРІ -->
-                <div class="t-sub border-2 border-amber-500 rounded-2xl p-3 text-center shadow-sm">
-                    <div class="font-black text-sm sm:text-base">🚪 Вибий двері (у відкриту)</div>
-                    <div class="t-muted text-xs mt-0.5">Відкрий верхню карту колоди Дверей</div>
-                </div>
-
-                <div class="flex justify-center t-faint font-black text-base leading-none">↓</div>
-
-                <!-- РОЗГАЛУЖЕННЯ 1: ТАМ МОНСТР? -->
+                <!-- 2. РОМБ: ТАМ МОНСТР? -->
                 <div class="t-sub border rounded-2xl p-3">
-                    <div class="text-center font-black text-sm mb-2.5">◆ Там Монстр?</div>
+                    <div class="text-center font-black text-sm mb-2.5">◆ Там монстр?</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <!-- ГІЛКА ТАК -->
-                        <div class="rounded-2xl border-2 border-red-500/60 bg-red-500/10 p-3 flex flex-col justify-between">
+                        <div class="rounded-2xl border-2 border-emerald-500/60 bg-emerald-500/10 p-3 flex flex-col justify-between">
                             <div>
-                                <span class="inline-block bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">ТАК</span>
+                                <span class="inline-block bg-emerald-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">ТАК</span>
                                 <div class="font-extrabold text-sm">Одразу починається ⚔️ БІЙ!</div>
                                 <div class="t-muted text-xs mt-1">Переходь до блоку бою нижче.</div>
                             </div>
-                            <div class="mt-2 text-right font-black text-red-500 text-xs">➔ ⚔️ БІЙ!</div>
+                            <div class="mt-2 text-right font-black text-emerald-500 text-xs">➔ ⚔️ БІЙ</div>
                         </div>
 
                         <!-- ГІЛКА НІ -->
-                        <div class="rounded-2xl border-2 border-sky-500/50 bg-sky-500/10 p-3">
-                            <span class="inline-block bg-sky-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">НІ</span>
+                        <div class="rounded-2xl border-2 border-red-500/50 bg-red-500/10 p-3">
+                            <span class="inline-block bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">НІ</span>
                             <div class="text-xs leading-snug mb-2">
-                                <strong>Прокляття</strong> — одразу діє на тебе. Інакше — бери карту в руку (або грай одразу).
+                                Прокляття діє одразу; іншу карту бери в руку.
                             </div>
-                            <!-- Під-умова -->
                             <div class="t-card border rounded-xl p-2.5">
-                                <div class="font-extrabold text-xs text-center mb-2">◆ Шукаєш неприємності?<br><span class="font-normal t-muted">(кидаєш монстра з руки?)</span></div>
+                                <div class="font-extrabold text-xs text-center mb-2">◆ Шукаєш неприємності?<br><span class="font-normal t-muted">(граєш монстра з руки?)</span></div>
                                 <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                                    <div class="rounded-lg border border-orange-500/50 bg-orange-500/10 p-1.5 text-center">
-                                        <span class="font-black text-orange-500 block">ТАК</span>
-                                        <span class="font-bold">➔ ⚔️ БІЙ!</span>
-                                    </div>
                                     <div class="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-1.5 text-center">
-                                        <span class="font-black text-emerald-500 block">НІ</span>
+                                        <span class="font-black text-emerald-500 block">ТАК</span>
+                                        <span class="font-bold">➔ ⚔️ БІЙ</span>
+                                    </div>
+                                    <div class="rounded-lg border border-red-500/50 bg-red-500/10 p-1.5 text-center">
+                                        <span class="font-black text-red-500 block">НІ</span>
                                         <span class="font-bold">🔍 Обшук</span>
-                                        <span class="block t-muted text-[10px]">1 Двері втемну ➔ Кінець</span>
+                                        <span class="block t-muted text-[10px]">Двері взакриту ➔ Кінець</span>
                                     </div>
                                 </div>
                             </div>
@@ -181,41 +428,37 @@
 
                 <div class="flex justify-center t-faint font-black text-base leading-none">↓</div>
 
-                <!-- 3. БЛОК БОЮ -->
+                <!-- 3. БЛОК БІЙ -->
                 <div class="rounded-2xl border-2 border-orange-500/70 bg-orange-500/5 p-3 sm:p-4">
                     <div class="text-center mb-3">
-                        <div class="font-black text-base text-orange-500">⚔️ БІЙ!</div>
-                        <div class="t-muted text-xs mt-0.5">Порівняй силу: <strong>Рівень + Шмотки + Помічник</strong> vs <strong>Монстр</strong></div>
-                        <div class="font-extrabold text-xs sm:text-sm mt-2">◆ Можеш перемогти? <span class="font-normal t-muted">(або покликати 1 помічника)</span></div>
+                        <div class="font-black text-base text-orange-500">⚔️ 3. БІЙ</div>
+                        <div class="font-extrabold text-xs sm:text-sm mt-1">◆ Переміг монстра?</div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <!-- ПЕРЕМОГА (ТАК) -->
+                        <!-- ТАК -->
                         <div class="rounded-2xl border-2 border-emerald-500/60 bg-emerald-500/10 p-3 flex flex-col justify-between">
                             <div>
                                 <span class="inline-block bg-emerald-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">ТАК</span>
-                                <div class="text-xs t-muted mb-1">Рахуємо до 3 — ніхто не завадив?</div>
-                                <div class="font-black text-sm text-emerald-500">🏆 ПЕРЕМОГА!</div>
-                                <ul class="mt-1.5 space-y-1 text-xs leading-snug">
-                                    <li>• Отримуєш <strong>+1 рівень</strong> (або більше за карту).</li>
-                                    <li>• Береш вказані <strong>Скарби</strong>.</li>
-                                    <li>• Якщо 10/20 рівень — <strong>ТИ ПЕРЕМІГ!</strong></li>
-                                </ul>
+                                <div class="font-black text-sm text-emerald-500">🏆 Перемога!</div>
+                                <p class="mt-1.5 text-xs leading-snug">
+                                    Отримуєш <strong>рівні та скарби</strong> (і обшук кімнати / кінець ходу).
+                                </p>
                             </div>
                             <div class="mt-2 text-right font-black text-emerald-500 text-xs">➔ 🎒 Кінець ходу</div>
                         </div>
 
-                        <!-- ЗМИВКА (НІ) -->
+                        <!-- НІ -->
                         <div class="rounded-2xl border-2 border-red-500/60 bg-red-500/10 p-3">
                             <span class="inline-block bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">НІ</span>
-                            <div class="font-black text-sm text-red-500">🏃 ЗМИВКА!</div>
-                            <div class="text-xs t-muted mb-2">Кинь <strong>d6</strong> на кожного монстра (5–6 = успіх):</div>
+                            <div class="font-black text-sm text-red-500">🏃 Намагаєшся втекти (кубик 5–6)</div>
+                            <div class="text-xs font-bold mt-1.5 mb-1.5">◆ Втік?</div>
                             <div class="space-y-1.5 text-xs">
-                                <div class="t-card border rounded-xl p-2">
-                                    <span class="font-black text-emerald-500">✅ Втік (5–6):</span> живий, але без скарбів і без обшуку ➔ <strong>Кінець</strong>.
+                                <div class="t-card border border-emerald-500/40 rounded-xl p-2">
+                                    <span class="font-black text-emerald-500">ТАК:</span> Гуд, але кімнату <strong>НЕ</strong> обшукуєш ➔ <strong>Кінець ходу</strong>.
                                 </div>
                                 <div class="t-card border border-red-500/40 rounded-xl p-2">
-                                    <span class="font-black text-red-500">💀 Не втік (1–4):</span> отримуєш <strong>Паскудство</strong> з карти монстра. <span class="t-muted">(Якщо помер — лишаєш рівень, расу, клас і прокляття; шмотки й руку розбирають)</span> ➔ <strong>Кінець</strong>.
+                                    <span class="font-black text-red-500">НІ:</span> Кімнату <strong>НЕ</strong> обшукуєш, отримуєш <strong>паскудство</strong> від монстра ➔ <strong>Кінець ходу</strong>.
                                 </div>
                             </div>
                         </div>
@@ -224,42 +467,19 @@
 
                 <div class="flex justify-center t-faint font-black text-base leading-none">↓</div>
 
-                <!-- 4. КІНЕЦЬ ХОДУ (ВІД ЩЕДРОТ) -->
-                <div class="t-sub border-2 border-purple-500/50 rounded-2xl p-3 sm:p-4">
-                    <div class="text-center font-black text-sm sm:text-base mb-2">🎒 Кінець ходу (Від щедрот)</div>
-                    <div class="text-center font-bold text-xs sm:text-sm mb-2.5">◆ На руці більше 5 карт? <span class="t-muted font-normal">(6 у Дварфа)</span></div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <!-- НІ -->
-                        <div class="rounded-xl border border-emerald-500/50 bg-emerald-500/10 p-3 flex items-center justify-center text-center">
-                            <div>
-                                <span class="inline-block bg-emerald-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1">НІ</span>
-                                <div class="font-black text-sm">✅ Кінець ходу!</div>
-                            </div>
-                        </div>
-
-                        <!-- ТАК -->
-                        <div class="rounded-xl border border-amber-500/60 bg-amber-500/10 p-2.5">
-                            <div class="flex items-center justify-between mb-1.5">
-                                <span class="inline-block bg-amber-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full">ТАК</span>
-                                <span class="font-extrabold text-xs">◆ Твій рівень найнижчий?</span>
-                            </div>
-                            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                                <div class="t-card border rounded-lg p-2 text-center">
-                                    <span class="font-black text-amber-500 block">ТАК</span>
-                                    Скидаєш зайві у <strong>скид</strong> ➔ ✅
-                                </div>
-                                <div class="t-card border rounded-lg p-2 text-center">
-                                    <span class="font-black text-sky-500 block">НІ</span>
-                                    Віддаєш гравцю(ям) з <strong>найнижчим рівнем</strong> ➔ ✅
-                                </div>
-                            </div>
-                        </div>
+                <!-- 4. КІНЕЦЬ ХОДУ -->
+                <div class="t-sub border-2 border-purple-500/60 rounded-2xl p-3 sm:p-4">
+                    <div class="text-center font-black text-sm sm:text-base mb-1.5">🎒 4. Кінець ходу (Від щедрот)</div>
+                    <p class="text-center text-xs sm:text-sm font-semibold mb-2">
+                        Залиш на руці не більше <strong>5 карт</strong> (<strong>6</strong> у Гномів / Дварфів).
+                    </p>
+                    <div class="t-card border rounded-xl p-2.5 text-xs t-muted leading-snug">
+                        <strong class="t-power">Примітка:</strong> зайві карти віддаєш гравцю (або гравцям) з <strong>найнижчим рівнем</strong>; якщо найнижчий рівень у тебе — просто скидаєш у відбій.
                     </div>
                 </div>
             </div>
 
-            <button id="ok-cheatsheet-btn" class="w-full mt-5 t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
+            <button id="ok-cheatsheet-btn" type="button" class="w-full mt-5 t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
                 Зрозуміло!
             </button>
         </div>
@@ -271,40 +491,40 @@
     <div id="curse-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-sm t-card border rounded-3xl p-5 sm:p-6">
             <div class="flex items-center justify-between mb-4">
-                <h2 id="curse-modal-title" class="text-lg font-black">☠️ Накласти прокляття</h2>
-                <button id="close-curse-btn" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <h2 id="curse-modal-title" class="text-lg font-black">☠️ Прокляття</h2>
+                <button id="close-curse-btn" type="button" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
             </div>
 
             <div class="space-y-2.5 mb-5">
-                <button id="add-curse-chicken" class="w-full text-left t-sub hover:border-amber-500 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-start gap-3">
+                <button id="add-curse-chicken" type="button" class="w-full text-left t-sub hover:border-amber-500 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-start gap-3">
                     <span class="text-2xl shrink-0">🐔</span>
                     <div>
                         <div class="font-extrabold text-sm">Курка на голові</div>
-                        <div class="text-xs t-muted mt-0.5">-1 до всіх кидків кубика</div>
+                        <div class="text-xs t-muted mt-0.5">-1 до кидків</div>
                     </div>
                 </button>
 
-                <button id="add-curse-mirror" class="w-full text-left t-sub hover:border-amber-500 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-start gap-3">
+                <button id="add-curse-mirror" type="button" class="w-full text-left t-sub hover:border-amber-500 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-start gap-3">
                     <span class="text-2xl shrink-0">🪞</span>
                     <div>
                         <div class="font-extrabold text-sm">Зле дзеркало</div>
-                        <div class="text-xs t-muted mt-0.5">У наступному бою без шмоток, крім броні</div>
+                        <div class="text-xs t-muted mt-0.5">без шмоток, крім броні</div>
                     </div>
                 </button>
             </div>
 
             <div class="border-t pt-4" style="border-color: var(--border-main);">
-                <label class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">➕ Своє прокляття</label>
+                <label for="custom-curse-input" class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">➕ Своє прокляття</label>
                 <div class="flex gap-2">
                     <input
                         id="custom-curse-input"
                         type="text"
                         maxlength="40"
-                        placeholder="Наприклад, Без взуття"
+                        placeholder="Короткий текст..."
                         autocomplete="off"
                         class="flex-1 t-input border focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm outline-none"
                     >
-                    <button id="add-curse-custom-btn" class="t-btn-pri font-bold px-4 py-2.5 rounded-xl text-sm transition active:scale-95 cursor-pointer">
+                    <button id="add-curse-custom-btn" type="button" class="t-btn-pri font-bold px-4 py-2.5 rounded-xl text-sm transition active:scale-95 cursor-pointer">
                         Додати
                     </button>
                 </div>
@@ -320,17 +540,17 @@
             <h2 class="text-xl font-black mb-1">Запросити друзів</h2>
             <p class="t-muted text-sm mb-4">Відскануй QR-код або введи код кімнати</p>
 
-            <div class="bg-white p-4 rounded-2xl inline-flex items-center justify-center mb-4 shadow-inner">
-                <div id="qr-container"></div>
+            <div class="bg-white p-3 rounded-2xl inline-flex items-center justify-center mb-4 shadow-inner">
+                <img id="qr-image" src="" alt="QR-код кімнати" class="w-[220px] h-[220px] rounded-lg">
             </div>
 
             <div id="qr-room-code" class="font-mono font-black text-4xl tracking-[0.25em] t-power mb-5">----</div>
 
             <div class="flex gap-2.5">
-                <button id="qr-copy-btn" class="flex-1 t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
+                <button id="qr-copy-btn" type="button" class="flex-1 t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
                     📋 Копіювати
                 </button>
-                <button id="close-qr-btn" class="t-btn-sec border font-bold px-4 py-3 rounded-xl transition cursor-pointer">
+                <button id="close-qr-btn" type="button" class="t-btn-sec border font-bold px-4 py-3 rounded-xl transition cursor-pointer">
                     Закрити
                 </button>
             </div>
@@ -345,7 +565,7 @@
             <h2 id="player-modal-title" class="text-xl font-black mb-4">Новий гравець</h2>
 
             <div class="mb-4">
-                <label class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">Ім'я</label>
+                <label for="modal-player-name" class="block text-xs font-bold uppercase tracking-wider t-muted mb-1.5">Ім'я</label>
                 <input
                     id="modal-player-name"
                     type="text"
@@ -367,8 +587,8 @@
             </div>
 
             <div class="flex gap-2.5">
-                <button id="cancel-player-modal-btn" class="flex-1 t-btn-sec border font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
-                <button id="save-player-modal-btn" class="flex-1 t-btn-pri font-bold py-3 rounded-xl cursor-pointer">Зберегти</button>
+                <button id="cancel-player-modal-btn" type="button" class="flex-1 t-btn-sec border font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
+                <button id="save-player-modal-btn" type="button" class="flex-1 t-btn-pri font-bold py-3 rounded-xl cursor-pointer">Зберегти</button>
             </div>
         </div>
     </div>
@@ -380,10 +600,10 @@
         <div class="w-full max-w-md t-card border rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h2 id="rc-modal-title" class="text-xl font-black">Раса і Клас</h2>
-                <button id="close-rc-btn" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+                <button id="close-rc-btn" type="button" class="t-btn-sec border px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
             </div>
 
-            <!-- Блок Раси з описами -->
+            <!-- Блок Раси -->
             <div class="mb-5">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs font-bold uppercase tracking-wider t-muted">Раса</span>
@@ -407,7 +627,7 @@
                 <div id="rc-classes-list" class="space-y-2"></div>
             </div>
 
-            <button id="save-rc-btn" class="w-full t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
+            <button id="save-rc-btn" type="button" class="w-full t-btn-pri font-bold py-3 rounded-xl transition active:scale-95 cursor-pointer">
                 Застосувати
             </button>
         </div>
@@ -421,8 +641,8 @@
             <h2 id="confirm-modal-title" class="text-lg font-black mb-2">Підтвердження</h2>
             <p id="confirm-modal-text" class="t-muted text-sm mb-6">Ви впевнені?</p>
             <div class="flex gap-2.5">
-                <button id="confirm-cancel-btn" class="flex-1 t-btn-sec border font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
-                <button id="confirm-ok-btn" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl cursor-pointer">Підтвердити</button>
+                <button id="confirm-cancel-btn" type="button" class="flex-1 t-btn-sec border font-bold py-3 rounded-xl cursor-pointer">Скасувати</button>
+                <button id="confirm-ok-btn" type="button" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-3 rounded-xl cursor-pointer">Підтвердити</button>
             </div>
         </div>
     </div>
@@ -442,7 +662,7 @@
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-        // Конфігурація Firebase для GitHub Pages
+        // Точна конфігурація Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
             authDomain: "manchkin-live.firebaseapp.com",
@@ -454,48 +674,47 @@
 
         // --- 30 фентезійних аватарок ---
         const AVATARS = [
-            '🧙‍♂️', '🧝‍♀️', '⚔️', '🛡️', '🗡️', '🏹',
-            '🪓', '👑', '🐉', '💀', '🧛', '🧟',
-            '👺', '👹', '🧚', '🧞', '🦄', '🐺',
-            '🦉', '🦇', '🍺', '💰', '💎', '🔮',
-            '📜', '🔥', '⚡', '🍄', '🎲', '🐱'
+            "🧙‍♂️", "🧝‍♀️", "⚔️", "🛡️", "🗡️", "🏹",
+            "🪓", "👑", "🐉", "💀", "🧛", "🧟",
+            "👺", "👹", "🧚", "🧞", "🦄", "🐺",
+            "🦉", "🦇", "🍺", "💰", "💎", "🔮",
+            "📜", "🔥", "⚡", "🍄", "🎲", "🐱"
         ];
 
         // --- 14 насичених кольорів ---
         const COLORS = [
-            { id: 'burgundy',   name: 'Бордовий',         hex: '#800020' },
-            { id: 'darkgreen',  name: 'Темно-зелений',    hex: '#14532d' },
-            { id: 'emerald',    name: 'Смарагдовий',      hex: '#059669' },
-            { id: 'navy',       name: 'Темно-синій',      hex: '#1e3a8a' },
-            { id: 'royalblue',  name: 'Королівський синій', hex: '#2563eb' },
-            { id: 'purple',     name: 'Пурпуровий',       hex: '#6b21a8' },
-            { id: 'crimson',    name: 'Малиновий',        hex: '#be123c' },
-            { id: 'bronze',     name: 'Бронзовий',        hex: '#92400e' },
-            { id: 'gold',       name: 'Золотий',          hex: '#d97706' },
-            { id: 'teal',       name: 'Бірюзовий',        hex: '#0f766e' },
-            { id: 'indigo',     name: 'Індиго',           hex: '#4338ca' },
-            { id: 'slate',      name: 'Графітовий',       hex: '#475569' },
-            { id: 'terracotta', name: 'Теракотовий',      hex: '#c2410c' },
-            { id: 'olive',      name: 'Оливковий',        hex: '#4d7c0f' }
+            { id: "burgundy",  name: "Бордовий",      hex: "#800020" },
+            { id: "darkgreen", name: "Темно-зелений", hex: "#14532d" },
+            { id: "emerald",   name: "Смарагдовий",   hex: "#059669" },
+            { id: "navy",      name: "Темно-синій",   hex: "#1e3a8a" },
+            { id: "purple",    name: "Пурпуровий",    hex: "#6b21a8" },
+            { id: "bronze",    name: "Бронзовий",     hex: "#92400e" },
+            { id: "gold",      name: "Золотий",       hex: "#d97706" },
+            { id: "ruby",      name: "Рубіновий",     hex: "#be123c" },
+            { id: "teal",      name: "Бірюзовий",     hex: "#0f766e" },
+            { id: "indigo",    name: "Індіго",        hex: "#4338ca" },
+            { id: "plum",      name: "Сливовий",      hex: "#701a75" },
+            { id: "olive",     name: "Оливковий",     hex: "#3f6212" },
+            { id: "slate",     name: "Графітовий",    hex: "#334155" },
+            { id: "copper",    name: "Мідний",        hex: "#c2410c" }
         ];
 
-        // --- Раси з описами здібностей ---
+        // --- Раси з описами ---
         const RACES = [
-            { name: 'Людина',       desc: 'Без особливих здібностей і без штрафів від монстрів.' },
-            { name: 'Ельф',         desc: '+1 до змивки; +1 рівень за кожного монстра, якого допоміг перемогти.' },
-            { name: 'Дварф (Гном)', desc: 'Скільки завгодно Великих шмоток; до 6 карт на руці в кінці ходу.' },
-            { name: 'Халфлінг',     desc: 'Раз за хід продає 1 шмотку за подвійну ціну; при провалі змивки може скинути карту і перекинути кубик.' }
+            { name: "Людина",       desc: "Без особливих бонусів, але й без расових обмежень." },
+            { name: "Ельф",         desc: "+1 до змивки; отримуєш +1 рівень за кожного монстра, якого допоміг убити." },
+            { name: "Дварф (Гном)", desc: "Можеш нести будь-яку кількість великих шмоток; до 6 карт на руці в кінці ходу." },
+            { name: "Халфлінг",     desc: "Раз за хід можеш продати одну шмотку за подвійну ціну; при невдалій змивці можеш скинути карту й перекинути кубик." }
         ];
 
-        // --- Класи з описами здібностей ---
+        // --- Класи з описами ---
         const CLASSES = [
-            { name: 'Без класу', desc: 'Звичайний манчкін без класових здібностей.' },
-            { name: 'Воїн',      desc: '«Берсерк» (скинь до 3 карт у бою за +1 до сили за кожну); перемагає при нічиїй у бою.' },
-            { name: 'Чарівник',  desc: '«Втеча» (скинь до 3 карт за +1 до змивки за кожну); «Приборкання» (скинь усю руку, мін. 3 карти, щоб приборкати монстра — береш скарби, але без рівня).' },
-            { name: 'Клірик',    desc: '«Воскресіння» (можеш тягнути верхню карту зі скиду замість колоди, скинувши карту з руки); «Вигнання» (скинь до 3 карт проти Нежиті за +3 до сили за кожну).' },
-            { name: 'Злодій',    desc: '«Підрізання» (скинь карту, щоб дати іншому гравцю -2 в бою); «Крадіжка» (поза боєм скинь карту і кинь d6: на 4+ крадеш дрібну шмотку, інакше -1 рівень).' }
+            { name: "Без класу", desc: "Звичайний шукач пригод без класових здібностей." },
+            { name: "Воїн",      desc: "Скинь до 3 карт у бою (+1 до сили за кожну); перемагаєш при нічиїй у бою." },
+            { name: "Чарівник",  desc: "Скинь до 3 карт (+1 до змивки за кожну); скинь усю руку (мін. 3 карти), щоб зачарувати монстра і забрати скарби без рівня." },
+            { name: "Клірик",    desc: "Можеш брати карти з верхівки відбою замість колоди (скинувши стільки ж із руки); скинь до 3 карт у бою проти Андедів (+3 за кожну)." },
+            { name: "Злодій",    desc: "Скинь карту, щоб підрізати гравця (-2 у бою); скинь карту й кинь кубик (4+), щоб вкрасти маленьку шмотку." }
         ];
-        const CLASSES = ['Без класу', 'Воїн', 'Чарівник', 'Клірик', 'Злодій'];
 
         // --- Стан додатку ---
         let app, auth, db;
@@ -505,13 +724,13 @@
         let unsubscribeRoom = null;
         let presenceTimer = null;
 
-        let currentTheme = localStorage.getItem('munchkin_theme') || 'dark';
+        let currentTheme = localStorage.getItem("munchkin_theme") || "dark";
         let isBoardMode = false;
-        let boardSortBy = 'level';
+        let boardSortBy = "level";
 
-        let myName = localStorage.getItem('munchkin_name') || '';
-        let lobbyAvatar = localStorage.getItem('munchkin_avatar') || AVATARS[0];
-        let lobbyColor = localStorage.getItem('munchkin_color') || COLORS[0].id;
+        let myName = localStorage.getItem("munchkin_name") || "";
+        let lobbyAvatar = localStorage.getItem("munchkin_avatar") || AVATARS[0];
+        let lobbyColor = localStorage.getItem("munchkin_color") || COLORS[0].id;
         if (!AVATARS.includes(lobbyAvatar)) lobbyAvatar = AVATARS[0];
         if (!COLORS.some(c => c.id === lobbyColor)) lobbyColor = COLORS[0].id;
 
@@ -521,114 +740,126 @@
 
         let rcPlayerId = null;
         let rcHalfBreed = false;
-        let rcSelectedRaces = ['Людина'];
+        let rcSelectedRaces = ["Людина"];
         let rcSuperMunchkin = false;
-        let rcSelectedClasses = ['Без класу'];
+        let rcSelectedClasses = ["Без класу"];
 
         let cursePlayerId = null;
         let pendingConfirmAction = null;
         let toastTimer = null;
 
         // --- DOM елементи ---
-        const loadingScreen = document.getElementById('loading-screen');
-        const lobbyScreen = document.getElementById('lobby-screen');
-        const roomScreen = document.getElementById('room-screen');
+        const loadingScreen = document.getElementById("loading-screen");
+        const loadingStatus = document.getElementById("loading-status");
+        const lobbyScreen = document.getElementById("lobby-screen");
+        const roomScreen = document.getElementById("room-screen");
 
-        const playerNameInput = document.getElementById('player-name-input');
-        const roomCodeInput = document.getElementById('room-code-input');
-        const createRoomBtn = document.getElementById('create-room-btn');
-        const joinRoomBtn = document.getElementById('join-room-btn');
-        const lobbyError = document.getElementById('lobby-error');
+        const playerNameInput = document.getElementById("player-name-input");
+        const roomCodeInput = document.getElementById("room-code-input");
+        const createRoomBtn = document.getElementById("create-room-btn");
+        const joinRoomBtn = document.getElementById("join-room-btn");
+        const lobbyError = document.getElementById("lobby-error");
 
-        const displayRoomCode = document.getElementById('display-room-code');
-        const onlineCountEl = document.getElementById('online-count');
-        const epicModeBtn = document.getElementById('epic-mode-btn');
-        const epicModeLabel = document.getElementById('epic-mode-label');
-        const toggleBoardBtn = document.getElementById('toggle-board-btn');
-        const boardSortControls = document.getElementById('board-sort-controls');
-        const sortLevelBtn = document.getElementById('sort-level-btn');
-        const sortPowerBtn = document.getElementById('sort-power-btn');
+        const displayRoomCode = document.getElementById("display-room-code");
+        const onlineCountEl = document.getElementById("online-count");
+        const epicModeBtn = document.getElementById("epic-mode-btn");
+        const epicModeLabel = document.getElementById("epic-mode-label");
+        const menuEpicState = document.getElementById("menu-epic-state");
+        const toggleBoardBtn = document.getElementById("toggle-board-btn");
+        const boardSortControls = document.getElementById("board-sort-controls");
+        const sortLevelBtn = document.getElementById("sort-level-btn");
+        const sortPowerBtn = document.getElementById("sort-power-btn");
 
-        const playersGrid = document.getElementById('players-grid');
-        const emptyState = document.getElementById('empty-state');
+        const playersGrid = document.getElementById("players-grid");
+        const emptyState = document.getElementById("empty-state");
 
-        const logBackdrop = document.getElementById('log-backdrop');
-        const logDrawer = document.getElementById('log-drawer');
-        const logList = document.getElementById('log-list');
+        const logBackdrop = document.getElementById("log-backdrop");
+        const logDrawer = document.getElementById("log-drawer");
+        const logList = document.getElementById("log-list");
 
-        const onlineModal = document.getElementById('online-modal');
-        const onlineList = document.getElementById('online-list');
+        const onlineModal = document.getElementById("online-modal");
+        const onlineList = document.getElementById("online-list");
+        const settingsModal = document.getElementById("settings-modal");
+        const cheatsheetModal = document.getElementById("cheatsheet-modal");
 
-        const cheatsheetModal = document.getElementById('cheatsheet-modal');
+        const curseModal = document.getElementById("curse-modal");
+        const curseModalTitle = document.getElementById("curse-modal-title");
+        const customCurseInput = document.getElementById("custom-curse-input");
 
-        const curseModal = document.getElementById('curse-modal');
-        const curseModalTitle = document.getElementById('curse-modal-title');
-        const customCurseInput = document.getElementById('custom-curse-input');
+        const qrModal = document.getElementById("qr-modal");
+        const qrImage = document.getElementById("qr-image");
+        const qrRoomCode = document.getElementById("qr-room-code");
 
-        const qrModal = document.getElementById('qr-modal');
-        const qrContainer = document.getElementById('qr-container');
-        const qrRoomCode = document.getElementById('qr-room-code');
+        const playerModal = document.getElementById("player-modal");
+        const playerModalTitle = document.getElementById("player-modal-title");
+        const modalPlayerName = document.getElementById("modal-player-name");
 
-        const playerModal = document.getElementById('player-modal');
-        const playerModalTitle = document.getElementById('player-modal-title');
-        const modalPlayerName = document.getElementById('modal-player-name');
+        const rcModal = document.getElementById("rc-modal");
+        const rcModalTitle = document.getElementById("rc-modal-title");
+        const rcHalfbreedToggle = document.getElementById("rc-halfbreed-toggle");
+        const rcSupermunchkinToggle = document.getElementById("rc-supermunchkin-toggle");
+        const rcRacesList = document.getElementById("rc-races-list");
+        const rcClassesList = document.getElementById("rc-classes-list");
 
-        const rcModal = document.getElementById('rc-modal');
-        const rcModalTitle = document.getElementById('rc-modal-title');
-        const rcHalfbreedToggle = document.getElementById('rc-halfbreed-toggle');
-        const rcSupermunchkinToggle = document.getElementById('rc-supermunchkin-toggle');
-        const rcRacesList = document.getElementById('rc-races-list');
-        const rcClassesList = document.getElementById('rc-classes-list');
+        const confirmModal = document.getElementById("confirm-modal");
+        const confirmModalTitle = document.getElementById("confirm-modal-title");
+        const confirmModalText = document.getElementById("confirm-modal-text");
+        const confirmOkBtn = document.getElementById("confirm-ok-btn");
 
-        const confirmModal = document.getElementById('confirm-modal');
-        const confirmModalTitle = document.getElementById('confirm-modal-title');
-        const confirmModalText = document.getElementById('confirm-modal-text');
-        const confirmOkBtn = document.getElementById('confirm-ok-btn');
-
-        const toast = document.getElementById('toast');
-        const toastMessage = document.getElementById('toast-message');
+        const toast = document.getElementById("toast");
+        const toastMessage = document.getElementById("toast-message");
 
         // --- Допоміжні функції ---
+        function setLoadingStep(text) {
+            window.__munchkinStep = text;
+            if (loadingStatus) loadingStatus.textContent = text;
+        }
+
         function showToast(msg) {
             toastMessage.textContent = msg;
-            toast.classList.remove('opacity-0');
-            toast.classList.add('opacity-100');
+            toast.classList.remove("opacity-0");
+            toast.classList.add("opacity-100");
             clearTimeout(toastTimer);
             toastTimer = setTimeout(() => {
-                toast.classList.remove('opacity-100');
-                toast.classList.add('opacity-0');
+                toast.classList.remove("opacity-100");
+                toast.classList.add("opacity-0");
             }, 2200);
         }
 
         function escapeHtml(str) {
             return String(str)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
         }
 
         function getTimeString() {
-            return new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
+            return new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
         }
 
         function generateRoomCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 4; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            let code = "";
+            for (let i = 0; i < 4; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
             return code;
         }
 
-        function generateId(prefix = 'p') {
-            return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 6);
+        function generateId(prefix = "p") {
+            return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
         }
 
         function getRoomDocRef(code) {
-            return doc(db, 'munchkin_rooms', code);
+            return doc(db, "munchkin_rooms", code);
         }
 
         function getRoomShareUrl() {
             try {
                 const url = new URL(window.location.href);
-                url.searchParams.set('room', currentRoomCode);
+                url.searchParams.set("room", currentRoomCode);
                 return url.toString();
             } catch {
                 return currentRoomCode;
@@ -636,65 +867,61 @@
         }
 
         function copyToClipboard(text) {
-            const ta = document.createElement('textarea');
+            const ta = document.createElement("textarea");
             ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
             document.body.appendChild(ta);
             ta.select();
             try {
-                document.execCommand('copy');
-                showToast('Посилання скопійовано!');
+                document.execCommand("copy");
+                showToast("Посилання скопійовано!");
             } catch {
-                showToast('Код кімнати: ' + currentRoomCode);
+                showToast(`Код кімнати: ${currentRoomCode}`);
             }
             document.body.removeChild(ta);
         }
 
         function saveLocalPrefs() {
-            localStorage.setItem('munchkin_name', myName);
-            localStorage.setItem('munchkin_avatar', lobbyAvatar);
-            localStorage.setItem('munchkin_color', lobbyColor);
+            localStorage.setItem("munchkin_name", myName);
+            localStorage.setItem("munchkin_avatar", lobbyAvatar);
+            localStorage.setItem("munchkin_color", lobbyColor);
         }
 
         function buildUpdatedLogs(text) {
             const existing = Array.isArray(currentRoomData?.logs) ? currentRoomData.logs : [];
-            const entry = {
-                id: generateId('log'),
-                time: getTimeString(),
-                text
-            };
+            const entry = { id: generateId("log"), time: getTimeString(), text };
             return [entry, ...existing].slice(0, 60);
         }
 
         // --- Тема оформлення ---
         function applyTheme(theme) {
             currentTheme = theme;
-            localStorage.setItem('munchkin_theme', theme);
-            document.documentElement.setAttribute('data-theme', theme);
-            const isParchment = theme === 'parchment';
-            document.querySelectorAll('.theme-label').forEach(el => {
-                el.textContent = isParchment ? '🌙 Темна тема' : '📜 Пергамент';
+            localStorage.setItem("munchkin_theme", theme);
+            document.documentElement.setAttribute("data-theme", theme);
+            const isParchment = theme === "parchment";
+            document.querySelectorAll(".theme-label").forEach(el => {
+                el.textContent = isParchment ? "🌙 Темна тема" : "📜 Пергамент";
             });
-            document.querySelectorAll('.theme-icon').forEach(el => {
-                el.textContent = isParchment ? '🌙' : '📜';
+            document.querySelectorAll(".theme-icon").forEach(el => {
+                el.textContent = isParchment ? "🌙" : "📜";
             });
         }
 
         function toggleTheme() {
-            applyTheme(currentTheme === 'dark' ? 'parchment' : 'dark');
+            applyTheme(currentTheme === "dark" ? "parchment" : "dark");
         }
 
-        // --- Рендер пікерів аватарок та кольорів ---
+        // --- Рендер пікерів ---
         function renderAvatarPicker(containerId, selected, onSelect) {
             const el = document.getElementById(containerId);
-            el.innerHTML = '';
+            el.innerHTML = "";
             AVATARS.forEach(av => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
+                const btn = document.createElement("button");
+                btn.type = "button";
                 const active = av === selected;
                 btn.className = `h-10 rounded-xl text-xl flex items-center justify-center transition cursor-pointer border ${
-                    active ? 'border-amber-500 ring-2 ring-amber-500/40 t-card scale-105' : 't-input opacity-80 hover:opacity-100'
+                    active ? "border-amber-500 ring-2 ring-amber-500/40 t-card scale-105" : "t-input opacity-80 hover:opacity-100"
                 }`;
                 btn.textContent = av;
                 btn.onclick = () => onSelect(av);
@@ -704,15 +931,15 @@
 
         function renderColorPicker(containerId, selected, onSelect) {
             const el = document.getElementById(containerId);
-            el.innerHTML = '';
+            el.innerHTML = "";
             COLORS.forEach(c => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
+                const btn = document.createElement("button");
+                btn.type = "button";
                 btn.title = c.name;
                 const active = c.id === selected;
                 btn.style.backgroundColor = c.hex;
                 btn.className = `w-8 h-8 rounded-full transition cursor-pointer border-2 ${
-                    active ? 'border-white ring-2 ring-amber-400 scale-110 shadow-md' : 'border-transparent opacity-80 hover:opacity-100'
+                    active ? "border-white ring-2 ring-amber-400 scale-110 shadow-md" : "border-transparent opacity-80 hover:opacity-100"
                 }`;
                 btn.onclick = () => onSelect(c.id);
                 el.appendChild(btn);
@@ -720,28 +947,28 @@
         }
 
         function refreshLobbyPickers() {
-            renderAvatarPicker('lobby-avatar-picker', lobbyAvatar, (av) => { lobbyAvatar = av; saveLocalPrefs(); refreshLobbyPickers(); });
-            renderColorPicker('lobby-color-picker', lobbyColor, (col) => { lobbyColor = col; saveLocalPrefs(); refreshLobbyPickers(); });
+            renderAvatarPicker("lobby-avatar-picker", lobbyAvatar, (av) => { lobbyAvatar = av; saveLocalPrefs(); refreshLobbyPickers(); });
+            renderColorPicker("lobby-color-picker", lobbyColor, (col) => { lobbyColor = col; saveLocalPrefs(); refreshLobbyPickers(); });
         }
 
         function refreshModalPickers() {
-            renderAvatarPicker('modal-avatar-picker', modalAvatar, (av) => { modalAvatar = av; refreshModalPickers(); });
-            renderColorPicker('modal-color-picker', modalColor, (col) => { modalColor = col; refreshModalPickers(); });
+            renderAvatarPicker("modal-avatar-picker", modalAvatar, (av) => { modalAvatar = av; refreshModalPickers(); });
+            renderColorPicker("modal-color-picker", modalColor, (col) => { modalColor = col; refreshModalPickers(); });
         }
 
-        // --- Онлайн-присутність (Heartbeat) ---
+        // --- Онлайн-присутність (Heartbeat кожні 20с, активні за останні 50с) ---
         async function sendHeartbeat() {
             if (!currentUser || !currentRoomCode) return;
             try {
                 await updateDoc(getRoomDocRef(currentRoomCode), {
                     [`onlineUsers.${currentUser.uid}`]: {
-                        name: myName || 'Гість',
-                        avatar: lobbyAvatar || '⚔️',
+                        name: myName || "Гість",
+                        avatar: lobbyAvatar || "⚔️",
                         lastSeen: Date.now()
                     }
                 });
             } catch (err) {
-                console.warn('Heartbeat error:', err);
+                console.warn("Heartbeat error:", err);
             }
         }
 
@@ -778,65 +1005,73 @@
             onlineList.innerHTML = active.map(u => `
                 <div class="t-sub border rounded-2xl px-3.5 py-2.5 flex items-center justify-between">
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="text-xl shrink-0">${u.avatar || '⚔️'}</span>
-                        <span class="font-bold text-sm truncate">${escapeHtml(u.name || 'Гість')}</span>
+                        <span class="text-xl shrink-0">${u.avatar || "⚔️"}</span>
+                        <span class="font-bold text-sm truncate">${escapeHtml(u.name || "Гість")}</span>
                     </div>
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
                 </div>
-            `).join('');
+            `).join("");
         }
 
-        // --- Ініціалізація Firebase ---
+        // --- Ініціалізація Firebase із таймаутом 10 секунд ---
         async function initApp() {
             applyTheme(currentTheme);
             playerNameInput.value = myName;
             refreshLobbyPickers();
 
+            const timeoutId = setTimeout(() => {
+                window.__showFatalError(
+                    "Перевищено час очікування (10 сек)",
+                    "Сервер Firebase не відповідає. Перевір інтернет-з'єднання, увімкнений Anonymous Sign-in у Firebase або спробуй відкрити у Chrome."
+                );
+            }, 10000);
+
             try {
+                setLoadingStep("Ініціалізація...");
                 app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
 
+                setLoadingStep("Авторизація...");
                 const cred = await signInAnonymously(auth);
                 currentUser = cred.user;
 
+                setLoadingStep("Готово!");
+                clearTimeout(timeoutId);
+
                 const urlParams = new URLSearchParams(window.location.search);
-                const roomParam = urlParams.get('room');
+                const roomParam = urlParams.get("room");
                 if (roomParam) {
                     const cleanCode = roomParam.trim().toUpperCase().slice(0, 4);
                     roomCodeInput.value = cleanCode;
                     if (cleanCode.length === 4) {
                         const snap = await getDoc(getRoomDocRef(cleanCode));
                         if (snap.exists()) {
-                            loadingScreen.classList.add('hidden');
+                            loadingScreen.classList.add("hidden");
                             enterRoom(cleanCode);
                             return;
                         }
                     }
                 }
 
-                loadingScreen.classList.add('hidden');
-                lobbyScreen.classList.remove('hidden');
+                loadingScreen.classList.add("hidden");
+                lobbyScreen.classList.remove("hidden");
             } catch (error) {
-                console.error('Помилка ініціалізації:', error);
-                loadingScreen.innerHTML = `
-                    <div class="text-center max-w-sm">
-                        <p class="text-red-500 font-bold text-lg mb-2">Помилка підключення</p>
-                        <p class="t-muted text-sm">${escapeHtml(error.message)}</p>
-                    </div>
-                `;
+                clearTimeout(timeoutId);
+                console.error("Помилка ініціалізації:", error);
+                window.__showFatalError("Помилка підключення", error?.message || String(error));
             }
         }
 
         // --- Керування кімнатою ---
         async function createRoom() {
             if (!currentUser) return;
-            lobbyError.classList.add('hidden');
+            lobbyError.classList.add("hidden");
 
             const name = playerNameInput.value.trim();
             if (!name) {
-                lobbyError.textContent = 'Введи своє ім’я, щоб створити кімнату';
-                lobbyError.classList.remove('hidden');
+                lobbyError.textContent = "Введи своє ім'я, щоб створити кімнату";
+                lobbyError.classList.remove("hidden");
                 playerNameInput.focus();
                 return;
             }
@@ -856,7 +1091,7 @@
                     tries++;
                 }
 
-                const pid = generateId('p');
+                const pid = generateId("p");
                 await setDoc(roomRef, {
                     createdAt: Date.now(),
                     epicMode: false,
@@ -870,24 +1105,24 @@
                             color: lobbyColor,
                             level: 1,
                             gear: 0,
-                            gender: 'M',
+                            gender: "M",
                             genderPenalty: false,
                             curses: [],
                             halfBreed: false,
-                            races: ['Людина'],
+                            races: ["Людина"],
                             superMunchkin: false,
-                            classes: ['Без класу'],
+                            classes: ["Без класу"],
                             createdAt: Date.now()
                         }
                     },
-                    logs: [{ id: 'init', time: getTimeString(), text: `${lobbyAvatar} ${name} створив(ла) кімнату ${code}` }]
+                    logs: [{ id: "init", time: getTimeString(), text: `${lobbyAvatar} ${name} створив(ла) кімнату ${code}` }]
                 });
 
                 enterRoom(code);
             } catch (err) {
                 console.error(err);
-                lobbyError.textContent = 'Не вдалося створити кімнату. Перевір інтернет або правила Firestore.';
-                lobbyError.classList.remove('hidden');
+                lobbyError.textContent = "Не вдалося створити кімнату. Перевір інтернет або правила Firestore.";
+                lobbyError.classList.remove("hidden");
             } finally {
                 createRoomBtn.disabled = false;
             }
@@ -895,12 +1130,12 @@
 
         async function joinRoom() {
             if (!currentUser) return;
-            lobbyError.classList.add('hidden');
+            lobbyError.classList.add("hidden");
 
             const code = roomCodeInput.value.trim().toUpperCase();
             if (code.length !== 4) {
-                lobbyError.textContent = 'Код кімнати має містити 4 символи';
-                lobbyError.classList.remove('hidden');
+                lobbyError.textContent = "Код кімнати має містити 4 символи";
+                lobbyError.classList.remove("hidden");
                 roomCodeInput.focus();
                 return;
             }
@@ -911,7 +1146,7 @@
                 const snap = await getDoc(roomRef);
                 if (!snap.exists()) {
                     lobbyError.textContent = `Кімнату ${code} не знайдено`;
-                    lobbyError.classList.remove('hidden');
+                    lobbyError.classList.remove("hidden");
                     return;
                 }
 
@@ -919,9 +1154,9 @@
                 if (name) {
                     myName = name;
                     saveLocalPrefs();
-                    const pid = generateId('p');
+                    const pid = generateId("p");
                     const existingLogs = Array.isArray(snap.data().logs) ? snap.data().logs : [];
-                    const newLog = { id: generateId('log'), time: getTimeString(), text: `${lobbyAvatar} ${name} приєднався(лась) до гри` };
+                    const newLog = { id: generateId("log"), time: getTimeString(), text: `${lobbyAvatar} ${name} приєднався(лась) до гри` };
                     await updateDoc(roomRef, {
                         [`players.${pid}`]: {
                             name,
@@ -929,13 +1164,13 @@
                             color: lobbyColor,
                             level: 1,
                             gear: 0,
-                            gender: 'M',
+                            gender: "M",
                             genderPenalty: false,
                             curses: [],
                             halfBreed: false,
-                            races: ['Людина'],
+                            races: ["Людина"],
                             superMunchkin: false,
-                            classes: ['Без класу'],
+                            classes: ["Без класу"],
                             createdAt: Date.now()
                         },
                         logs: [newLog, ...existingLogs].slice(0, 60)
@@ -945,8 +1180,8 @@
                 enterRoom(code);
             } catch (err) {
                 console.error(err);
-                lobbyError.textContent = 'Помилка входу в кімнату.';
-                lobbyError.classList.remove('hidden');
+                lobbyError.textContent = "Помилка входу в кімнату.";
+                lobbyError.classList.remove("hidden");
             } finally {
                 joinRoomBtn.disabled = false;
             }
@@ -957,12 +1192,12 @@
             displayRoomCode.textContent = code;
             try {
                 const url = new URL(window.location.href);
-                url.searchParams.set('room', code);
-                window.history.replaceState({}, '', url);
+                url.searchParams.set("room", code);
+                window.history.replaceState({}, "", url);
             } catch {}
 
-            lobbyScreen.classList.add('hidden');
-            roomScreen.classList.remove('hidden');
+            lobbyScreen.classList.add("hidden");
+            roomScreen.classList.remove("hidden");
 
             startPresence();
 
@@ -971,7 +1206,7 @@
                 getRoomDocRef(code),
                 (docSnap) => {
                     if (!docSnap.exists()) {
-                        showToast('Кімнату видалено');
+                        showToast("Кімнату видалено");
                         leaveRoom();
                         return;
                     }
@@ -979,8 +1214,8 @@
                     renderRoom();
                 },
                 (err) => {
-                    console.error('Помилка синхронізації:', err);
-                    showToast('Втрачено зв’язок із сервером');
+                    console.error("Помилка синхронізації:", err);
+                    showToast("Втрачено зв'язок із сервером");
                 }
             );
         }
@@ -992,16 +1227,17 @@
             currentRoomData = null;
             isBoardMode = false;
             updateBoardModeUI();
-            playersGrid.innerHTML = '';
+            playersGrid.innerHTML = "";
+            settingsModal.classList.add("hidden");
 
             try {
                 const url = new URL(window.location.href);
-                url.searchParams.delete('room');
-                window.history.replaceState({}, '', url);
+                url.searchParams.delete("room");
+                window.history.replaceState({}, "", url);
             } catch {}
 
-            roomScreen.classList.add('hidden');
-            lobbyScreen.classList.remove('hidden');
+            roomScreen.classList.add("hidden");
+            lobbyScreen.classList.remove("hidden");
         }
 
         // --- Оновлення даних у Firestore ---
@@ -1012,7 +1248,7 @@
                 await updateDoc(getRoomDocRef(currentRoomCode), patch);
             } catch (err) {
                 console.error(err);
-                showToast('Помилка збереження');
+                showToast("Помилка збереження");
             }
         }
 
@@ -1024,10 +1260,10 @@
             const next = Math.max(1, Math.min(maxLvl, cur + delta));
             if (next === cur) return;
             const sign = delta > 0 ? `+${delta}` : `${delta}`;
-            const winNote = next === maxLvl ? ' 🏆 ПЕРЕМОГА!' : '';
+            const winNote = next === maxLvl ? " 🏆 ПЕРЕМОГА!" : "";
             updateRoom(
                 { [`players.${pid}.level`]: next },
-                `${p.avatar || '⚔️'} ${p.name}: рівень ${sign} (став ${next})${winNote}`
+                `${p.avatar || "⚔️"} ${p.name}: рівень ${sign} (став ${next})${winNote}`
             );
         }
 
@@ -1039,21 +1275,21 @@
             const sign = delta > 0 ? `+${delta}` : `${delta}`;
             updateRoom(
                 { [`players.${pid}.gear`]: next },
-                `${p.avatar || '⚔️'} ${p.name}: шмотки ${sign} (разом ${next > 0 ? '+' + next : next})`
+                `${p.avatar || "⚔️"} ${p.name}: шмотки ${sign} (разом ${next > 0 ? "+" + next : next})`
             );
         }
 
         function toggleGender(pid) {
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
-            const nextGender = p.gender === 'F' ? 'M' : 'F';
-            const symbol = nextGender === 'M' ? '♂' : '♀';
+            const nextGender = p.gender === "F" ? "M" : "F";
+            const symbol = nextGender === "M" ? "♂" : "♀";
             updateRoom(
                 {
                     [`players.${pid}.gender`]: nextGender,
                     [`players.${pid}.genderPenalty`]: true
                 },
-                `${p.avatar || '⚔️'} ${p.name} змінив(ла) стать на ${symbol} (-5 на наступний бій)`
+                `${p.avatar || "⚔️"} ${p.name} змінив(ла) стать на ${symbol} (-5 на наступний бій)`
             );
         }
 
@@ -1062,7 +1298,7 @@
             if (!p || !p.genderPenalty) return;
             updateRoom(
                 { [`players.${pid}.genderPenalty`]: false },
-                `${p.avatar || '⚔️'} ${p.name} зняв(ла) штраф -5 після бою`
+                `${p.avatar || "⚔️"} ${p.name} зняв(ла) штраф -5 після бою`
             );
         }
 
@@ -1070,12 +1306,12 @@
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             const existing = Array.isArray(p.curses) ? p.curses : [];
-            const newCurse = { id: generateId('c'), icon, title, subtext };
+            const newCurse = { id: generateId("c"), icon, title, subtext };
             updateRoom(
                 { [`players.${pid}.curses`]: [...existing, newCurse] },
                 `☠️ На ${p.name} накладено прокляття: ${icon} ${title}`
             );
-            curseModal.classList.add('hidden');
+            curseModal.classList.add("hidden");
         }
 
         function removeCurseFromPlayer(pid, curseId) {
@@ -1085,7 +1321,7 @@
             const next = p.curses.filter(c => c.id !== curseId);
             updateRoom(
                 { [`players.${pid}.curses`]: next },
-                `✨ ${p.name} зняв(ла) прокляття: ${target ? target.icon + ' ' + target.title : ''}`
+                `✨ ${p.name} зняв(ла) прокляття: ${target ? target.icon + " " + target.title : ""}`
             );
         }
 
@@ -1107,7 +1343,7 @@
                     if ((p.level ?? 1) > 10) patch[`players.${pid}.level`] = 10;
                 });
             }
-            updateRoom(patch, nextEpic ? '🔥 Увімкнено Епічний режим (до 20 рівня)' : '🛡️ Повернуто звичайний режим (до 10 рівня)');
+            updateRoom(patch, nextEpic ? "🔥 Увімкнено Епічний режим (до 20 рівня)" : "🛡️ Повернуто звичайний режим (до 10 рівня)");
         }
 
         function resetAllPlayers() {
@@ -1119,26 +1355,28 @@
                 patch[`players.${pid}.genderPenalty`] = false;
                 patch[`players.${pid}.curses`] = [];
             });
-            updateRoom(patch, '🔄 Нова партія: всі гравці на 1 рівні, шмотки 0, прокляття знято');
-            showToast('Нову партію розпочато!');
+            updateRoom(patch, "🔄 Нова партія: всі гравці на 1 рівні, шмотки 0, прокляття знято");
+            showToast("Нову партію розпочато!");
         }
 
         function deletePlayer(pid) {
             const p = currentRoomData?.players?.[pid];
             updateRoom(
                 { [`players.${pid}`]: deleteField() },
-                `🗑️ Гравця ${p?.name || ''} видалено з кімнати`
+                `🗑️ Гравця ${p?.name || ""} видалено з кімнати`
             );
         }
 
         // --- Рендер інтерфейсу кімнати ---
         function renderRoom() {
             if (!currentRoomData) return;
-            const maxLvl = currentRoomData.epicMode ? 20 : 10;
+            const isEpic = Boolean(currentRoomData.epicMode);
+            const maxLvl = isEpic ? 20 : 10;
 
-            epicModeLabel.textContent = currentRoomData.epicMode ? '🔥 До 20' : '🛡️ До 10';
-            epicModeBtn.classList.toggle('ring-2', Boolean(currentRoomData.epicMode));
-            epicModeBtn.classList.toggle('ring-amber-500', Boolean(currentRoomData.epicMode));
+            epicModeLabel.textContent = isEpic ? "🔥 До 20" : "🛡️ До 10";
+            epicModeBtn.classList.toggle("ring-2", isEpic);
+            epicModeBtn.classList.toggle("ring-amber-500", isEpic);
+            menuEpicState.textContent = isEpic ? "УВІМК" : "ВИМК";
 
             renderOnlineUsers();
             renderPlayers(currentRoomData.players || {}, maxLvl);
@@ -1149,42 +1387,42 @@
             return raceNames.map(rn => {
                 const found = RACES.find(r => r.name === rn);
                 return found ? `${found.name}: ${found.desc}` : rn;
-            }).join(' | ');
+            }).join(" | ");
         }
 
         function getClassTooltip(classNames) {
             return classNames.map(cn => {
                 const found = CLASSES.find(c => c.name === cn);
                 return found ? `${found.name}: ${found.desc}` : cn;
-            }).join(' | ');
+            }).join(" | ");
         }
 
         function renderPlayers(playersMap, maxLvl) {
             let entries = Object.entries(playersMap);
 
             if (entries.length === 0) {
-                playersGrid.innerHTML = '';
-                emptyState.classList.remove('hidden');
-                emptyState.classList.add('flex');
+                playersGrid.innerHTML = "";
+                emptyState.classList.remove("hidden");
+                emptyState.classList.add("flex");
                 return;
             }
 
-            emptyState.classList.add('hidden');
-            emptyState.classList.remove('flex');
+            emptyState.classList.add("hidden");
+            emptyState.classList.remove("flex");
 
             if (isBoardMode) {
                 entries.sort((a, b) => {
                     const pa = a[1], pb = b[1];
                     const lvlA = Number(pa.level ?? 1), lvlB = Number(pb.level ?? 1);
                     const powA = lvlA + Number(pa.gear ?? 0), powB = lvlB + Number(pb.gear ?? 0);
-                    if (boardSortBy === 'level') return (lvlB - lvlA) || (powB - powA);
+                    if (boardSortBy === "level") return (lvlB - lvlA) || (powB - powA);
                     return (powB - powA) || (lvlB - lvlA);
                 });
             } else {
                 entries.sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
             }
 
-            playersGrid.innerHTML = '';
+            playersGrid.innerHTML = "";
 
             entries.forEach(([id, p], idx) => {
                 const level = Number(p.level ?? 1);
@@ -1193,56 +1431,52 @@
                 const isWinner = level >= maxLvl;
                 const colorObj = COLORS.find(c => c.id === p.color) || COLORS[0];
                 const gearStr = gear > 0 ? `+${gear}` : `${gear}`;
-                const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ['Людина'];
-                const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ['Без класу'];
-                const racesText = racesArr.join(' / ');
-                const classesText = classesArr.join(' / ');
+                const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
+                const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
+                const racesText = racesArr.join(" / ");
+                const classesText = classesArr.join(" / ");
                 const raceTooltip = getRaceTooltip(racesArr);
                 const classTooltip = getClassTooltip(classesArr);
                 const rcFullTooltip = `${raceTooltip} || ${classTooltip}`;
-                const genderIcon = p.gender === 'F' ? '♀' : '♂';
+                const genderIcon = p.gender === "F" ? "♀" : "♂";
                 const curses = Array.isArray(p.curses) ? p.curses : [];
 
-                const card = document.createElement('article');
-                card.className = `t-card border border-t-[5px] rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all ${isWinner ? 'winner-card' : ''}`;
+                const card = document.createElement("article");
+                card.className = `t-card border border-t-[5px] rounded-3xl p-4 sm:p-5 flex flex-col justify-between transition-all ${isWinner ? "winner-card" : ""}`;
                 if (!isWinner) {
                     card.style.borderTopColor = colorObj.hex;
                 }
 
-                // Бейджі проклять + штраф за стать
-                const badgesHtml = `
-                    ${p.genderPenalty || curses.length ? `
-                        <div class="mb-3 flex flex-wrap gap-1.5">
-                            ${p.genderPenalty ? (isBoardMode ? `
-                                <span class="bg-red-500/15 border border-red-500/40 text-red-500 text-xs font-extrabold px-2.5 py-1 rounded-xl">
-                                    ⚠️ -5 на наступний бій
-                                </span>
-                            ` : `
-                                <button data-action="clear-penalty" data-id="${id}" title="Натисни, щоб зняти штраф після бою" class="bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-500 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1">
-                                    <span>⚠️ -5 на бій</span>
-                                    <span class="opacity-70">✕</span>
-                                </button>
-                            `) : ''}
-                            ${curses.map(c => isBoardMode ? `
-                                <span class="bg-purple-500/15 border border-purple-500/40 text-purple-400 text-xs font-extrabold px-2.5 py-1 rounded-xl">
-                                    ${escapeHtml(c.icon || '☠️')} ${escapeHtml(c.title)}${c.subtext ? ` (${escapeHtml(c.subtext)})` : ''}
-                                </span>
-                            ` : `
-                                <button data-action="remove-curse" data-id="${id}" data-curse-id="${escapeHtml(c.id)}" title="${escapeHtml(c.subtext || 'Натисни, щоб зняти прокляття')}" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-400 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1 text-left">
-                                    <span>${escapeHtml(c.icon || '☠️')} ${escapeHtml(c.title)}${c.subtext ? ` <span class="font-semibold opacity-80">(${escapeHtml(c.subtext)})</span>` : ''}</span>
-                                    <span class="opacity-70 shrink-0">✕</span>
-                                </button>
-                            `).join('')}
-                        </div>
-                    ` : ''}
-                `;
+                const badgesHtml = (p.genderPenalty || curses.length) ? `
+                    <div class="mb-3 flex flex-wrap gap-1.5">
+                        ${p.genderPenalty ? (isBoardMode ? `
+                            <span class="bg-red-500/15 border border-red-500/40 text-red-500 text-xs font-extrabold px-2.5 py-1 rounded-xl">
+                                ⚠️ -5 на наступний бій
+                            </span>
+                        ` : `
+                            <button type="button" data-action="clear-penalty" data-id="${id}" title="Натисни, щоб зняти штраф після бою" class="bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-500 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1">
+                                <span>⚠️ -5 на наступний бій</span>
+                                <span class="opacity-70">✕</span>
+                            </button>
+                        `) : ""}
+                        ${curses.map(c => isBoardMode ? `
+                            <span class="bg-purple-500/15 border border-purple-500/40 text-purple-400 text-xs font-extrabold px-2.5 py-1 rounded-xl">
+                                ${escapeHtml(c.icon || "☠️")} ${escapeHtml(c.title)}${c.subtext ? ` (${escapeHtml(c.subtext)})` : ""}
+                            </span>
+                        ` : `
+                            <button type="button" data-action="remove-curse" data-id="${id}" data-curse-id="${escapeHtml(c.id)}" title="${escapeHtml(c.subtext || "Натисни, щоб зняти прокляття")}" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-400 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1 text-left">
+                                <span>${escapeHtml(c.icon || "☠️")} ${escapeHtml(c.title)}${c.subtext ? ` <span class="font-semibold opacity-80">(${escapeHtml(c.subtext)})</span>` : ""}</span>
+                                <span class="opacity-70 shrink-0">✕</span>
+                            </button>
+                        `).join("")}
+                    </div>
+                ` : "";
 
                 if (isBoardMode) {
-                    // --- РЕЖИМ «ЗАГАЛЬНЕ ТАБЛО» ---
                     card.innerHTML = `
                         <div class="flex items-center justify-between gap-2 mb-3">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <span class="text-3xl shrink-0">${p.avatar || '⚔️'}</span>
+                                <span class="text-3xl shrink-0">${p.avatar || "⚔️"}</span>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-2">
                                         <span class="text-xs font-black t-faint">#${idx + 1}</span>
@@ -1255,7 +1489,7 @@
                                     </div>
                                 </div>
                             </div>
-                            ${isWinner ? `<span class="shrink-0 bg-amber-500 text-zinc-950 text-xs font-black px-2.5 py-1 rounded-full">🏆 Перемога!</span>` : ''}
+                            ${isWinner ? `<span class="shrink-0 bg-amber-500 text-zinc-950 text-xs font-black px-2.5 py-1 rounded-full">🏆 Перемога!</span>` : ""}
                         </div>
 
                         ${badgesHtml}
@@ -1276,33 +1510,31 @@
                         </div>
                     `;
                 } else {
-                    // --- ЗВИЧАЙНИЙ РЕЖИМ КЕРУВАННЯ ---
                     card.innerHTML = `
-                        <!-- Шапка: Аватар + Ім'я + Кнопки -->
                         <div class="flex items-start justify-between gap-2 mb-3">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <button data-action="edit-player" data-id="${id}" title="Редагувати профіль" class="text-2xl sm:text-3xl hover:scale-110 transition cursor-pointer shrink-0">
-                                    ${p.avatar || '⚔️'}
+                                <button type="button" data-action="edit-player" data-id="${id}" title="Редагувати профіль" class="text-2xl sm:text-3xl hover:scale-110 transition cursor-pointer shrink-0">
+                                    ${p.avatar || "⚔️"}
                                 </button>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <h3 class="text-lg font-extrabold truncate">${escapeHtml(p.name)}</h3>
-                                        ${isWinner ? `<span class="bg-amber-500 text-zinc-950 text-[11px] font-black px-2 py-0.5 rounded-full">🏆 Перемога!</span>` : ''}
+                                        ${isWinner ? `<span class="bg-amber-500 text-zinc-950 text-[11px] font-black px-2 py-0.5 rounded-full">🏆 Перемога!</span>` : ""}
                                     </div>
-                                    <button data-action="edit-rc" data-id="${id}" title="${escapeHtml(rcFullTooltip)}" class="text-left text-xs t-muted hover:underline cursor-pointer mt-0.5 block truncate max-w-[200px]">
+                                    <button type="button" data-action="edit-rc" data-id="${id}" title="${escapeHtml(rcFullTooltip)}" class="text-left text-xs t-muted hover:underline cursor-pointer mt-0.5 block truncate max-w-[200px]">
                                         ${escapeHtml(racesText)} • ${escapeHtml(classesText)}
                                     </button>
                                 </div>
                             </div>
 
                             <div class="flex items-center gap-1 shrink-0">
-                                <button data-action="edit-player" data-id="${id}" title="Змінити ім'я, аватарку або колір" class="t-btn-sec border w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-95 cursor-pointer">
+                                <button type="button" data-action="edit-player" data-id="${id}" title="Кастомізація" class="t-btn-sec border w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition active:scale-95 cursor-pointer">
                                     ✏️
                                 </button>
-                                <button data-action="toggle-gender" data-id="${id}" title="Змінити стать (додає штраф -5)" class="t-btn-sec border w-8 h-8 rounded-xl font-bold text-base flex items-center justify-center transition active:scale-95 cursor-pointer">
+                                <button type="button" data-action="toggle-gender" data-id="${id}" title="Змінити стать (додає штраф -5)" class="t-btn-sec border w-8 h-8 rounded-xl font-bold text-base flex items-center justify-center transition active:scale-95 cursor-pointer">
                                     ${genderIcon}
                                 </button>
-                                <button data-action="delete" data-id="${id}" data-name="${escapeHtml(p.name)}" title="Видалити гравця" class="t-btn-sec border hover:text-red-500 w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition cursor-pointer">
+                                <button type="button" data-action="delete" data-id="${id}" data-name="${escapeHtml(p.name)}" title="Видалити гравця" class="t-btn-sec border hover:text-red-500 w-8 h-8 rounded-xl text-xs font-bold flex items-center justify-center transition cursor-pointer">
                                     ✕
                                 </button>
                             </div>
@@ -1310,42 +1542,39 @@
 
                         ${badgesHtml}
 
-                        <!-- Головний блок: Ітогова сила -->
                         <div class="t-sub border rounded-2xl py-3 px-3 text-center mb-3.5">
                             <div class="text-[11px] font-bold uppercase tracking-widest t-muted">Сила</div>
                             <div class="text-5xl font-black t-power tabular-nums leading-none mt-0.5">${power}</div>
                         </div>
 
-                        <!-- Лічильники: Рівень та Шмотки -->
                         <div class="space-y-2.5 mb-3.5">
                             <div class="flex items-center justify-between t-sub border rounded-2xl p-1.5">
-                                <button data-action="level-minus" data-id="${id}" ${level <= 1 ? 'disabled' : ''} class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer select-none">−</button>
+                                <button type="button" data-action="level-minus" data-id="${id}" ${level <= 1 ? "disabled" : ""} class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer select-none">−</button>
                                 <div class="text-center">
                                     <div class="text-[10px] font-bold uppercase tracking-wider t-muted">Рівень (до ${maxLvl})</div>
                                     <div class="text-2xl font-black tabular-nums leading-tight">${level}</div>
                                 </div>
-                                <button data-action="level-plus" data-id="${id}" ${level >= maxLvl ? 'disabled' : ''} class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer select-none">+</button>
+                                <button type="button" data-action="level-plus" data-id="${id}" ${level >= maxLvl ? "disabled" : ""} class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 disabled:opacity-30 disabled:pointer-events-none cursor-pointer select-none">+</button>
                             </div>
 
                             <div class="flex items-center justify-between t-sub border rounded-2xl p-1.5">
-                                <button data-action="gear-minus" data-id="${id}" class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 cursor-pointer select-none">−</button>
+                                <button type="button" data-action="gear-minus" data-id="${id}" class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 cursor-pointer select-none">−</button>
                                 <div class="text-center">
                                     <div class="text-[10px] font-bold uppercase tracking-wider t-muted">Шмотки</div>
                                     <div class="text-2xl font-black tabular-nums leading-tight">${gearStr}</div>
                                 </div>
-                                <button data-action="gear-plus" data-id="${id}" class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 cursor-pointer select-none">+</button>
+                                <button type="button" data-action="gear-plus" data-id="${id}" class="t-btn-sec border w-12 h-12 rounded-xl text-2xl font-bold flex items-center justify-center active:scale-95 cursor-pointer select-none">+</button>
                             </div>
                         </div>
 
-                        <!-- Нижній ряд: Раса/Клас + Прокляття + Смерть -->
                         <div class="grid grid-cols-3 gap-1.5">
-                            <button data-action="edit-rc" data-id="${id}" class="t-btn-sec border text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
-                                🧝 Раса
+                            <button type="button" data-action="edit-rc" data-id="${id}" class="t-btn-sec border text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
+                                🧝 Раса/Клас
                             </button>
-                            <button data-action="open-curse" data-id="${id}" class="t-btn-sec border text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
+                            <button type="button" data-action="open-curse" data-id="${id}" class="t-btn-sec border text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
                                 ☠️ Прокляття
                             </button>
-                            <button data-action="death" data-id="${id}" data-name="${escapeHtml(p.name)}" class="t-btn-sec border hover:text-red-500 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
+                            <button type="button" data-action="death" data-id="${id}" data-name="${escapeHtml(p.name)}" class="t-btn-sec border hover:text-red-500 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
                                 💀 Помер
                             </button>
                         </div>
@@ -1363,44 +1592,44 @@
             }
             logList.innerHTML = logs.map(item => `
                 <div class="t-sub border rounded-2xl p-3 flex items-start gap-2.5">
-                    <span class="font-mono text-xs font-bold t-faint shrink-0 mt-0.5">${escapeHtml(item.time || '')}</span>
-                    <span class="leading-snug">${escapeHtml(item.text || '')}</span>
+                    <span class="font-mono text-xs font-bold t-faint shrink-0 mt-0.5">${escapeHtml(item.time || "")}</span>
+                    <span class="leading-snug">${escapeHtml(item.text || "")}</span>
                 </div>
-            `).join('');
+            `).join("");
         }
 
         // --- Режим «Загальне табло» ---
         function updateBoardModeUI() {
-            document.querySelectorAll('.hide-in-board').forEach(el => {
-                el.classList.toggle('hidden', isBoardMode);
+            document.querySelectorAll(".hide-in-board").forEach(el => {
+                el.classList.toggle("hidden", isBoardMode);
             });
-            boardSortControls.classList.toggle('hidden', !isBoardMode);
-            boardSortControls.classList.toggle('flex', isBoardMode);
-            toggleBoardBtn.textContent = isBoardMode ? '✏️ Редагувати' : '📺 Табло';
+            boardSortControls.classList.toggle("hidden", !isBoardMode);
+            boardSortControls.classList.toggle("flex", isBoardMode);
+            toggleBoardBtn.textContent = isBoardMode ? "✏️ Редагувати" : "📺 Табло";
 
-            sortLevelBtn.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${boardSortBy === 'level' ? 't-btn-pri' : 't-muted'}`;
-            sortPowerBtn.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${boardSortBy === 'power' ? 't-btn-pri' : 't-muted'}`;
+            sortLevelBtn.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${boardSortBy === "level" ? "t-btn-pri" : "t-muted"}`;
+            sortPowerBtn.className = `px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${boardSortBy === "power" ? "t-btn-pri" : "t-muted"}`;
 
             if (currentRoomData) renderRoom();
         }
 
-        // --- Модалка Гравця (Додати / Редагувати) ---
+        // --- Модалка Гравця ---
         function openPlayerModal(pid = null) {
             editingPlayerId = pid;
             if (pid && currentRoomData?.players?.[pid]) {
                 const p = currentRoomData.players[pid];
-                playerModalTitle.textContent = 'Редагувати гравця';
-                modalPlayerName.value = p.name || '';
+                playerModalTitle.textContent = "Редагувати гравця";
+                modalPlayerName.value = p.name || "";
                 modalAvatar = p.avatar || AVATARS[0];
                 modalColor = p.color || COLORS[0].id;
             } else {
-                playerModalTitle.textContent = 'Новий гравець';
-                modalPlayerName.value = '';
+                playerModalTitle.textContent = "Новий гравець";
+                modalPlayerName.value = "";
                 modalAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
                 modalColor = COLORS[Math.floor(Math.random() * COLORS.length)].id;
             }
             refreshModalPickers();
-            playerModal.classList.remove('hidden');
+            playerModal.classList.remove("hidden");
             setTimeout(() => modalPlayerName.focus(), 50);
         }
 
@@ -1418,7 +1647,7 @@
                     `✏️ Оновлено профіль гравця ${modalAvatar} ${name}`
                 );
             } else {
-                const pid = generateId('p');
+                const pid = generateId("p");
                 updateRoom(
                     {
                         [`players.${pid}`]: {
@@ -1427,20 +1656,20 @@
                             color: modalColor,
                             level: 1,
                             gear: 0,
-                            gender: 'M',
+                            gender: "M",
                             genderPenalty: false,
                             curses: [],
                             halfBreed: false,
-                            races: ['Людина'],
+                            races: ["Людина"],
                             superMunchkin: false,
-                            classes: ['Без класу'],
+                            classes: ["Без класу"],
                             createdAt: Date.now()
                         }
                     },
                     `➕ Додано гравця ${modalAvatar} ${name}`
                 );
             }
-            playerModal.classList.add('hidden');
+            playerModal.classList.add("hidden");
         }
 
         // --- Модалка Раси і Класу ---
@@ -1448,30 +1677,30 @@
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             rcPlayerId = pid;
-            rcModalTitle.textContent = `${p.avatar || '⚔️'} ${p.name}`;
+            rcModalTitle.textContent = `${p.avatar || "⚔️"} ${p.name}`;
             rcHalfBreed = Boolean(p.halfBreed);
-            rcSelectedRaces = Array.isArray(p.races) && p.races.length ? [...p.races] : ['Людина'];
+            rcSelectedRaces = Array.isArray(p.races) && p.races.length ? [...p.races] : ["Людина"];
             rcSuperMunchkin = Boolean(p.superMunchkin);
-            rcSelectedClasses = Array.isArray(p.classes) && p.classes.length ? [...p.classes] : ['Без класу'];
+            rcSelectedClasses = Array.isArray(p.classes) && p.classes.length ? [...p.classes] : ["Без класу"];
 
             rcHalfbreedToggle.checked = rcHalfBreed;
             rcSupermunchkinToggle.checked = rcSuperMunchkin;
             renderRcOptions();
-            rcModal.classList.remove('hidden');
+            rcModal.classList.remove("hidden");
         }
 
         function renderRcOptions() {
-            rcRacesList.innerHTML = '';
+            rcRacesList.innerHTML = "";
             RACES.forEach(raceObj => {
                 const active = rcSelectedRaces.includes(raceObj.name);
-                const btn = document.createElement('button');
-                btn.type = 'button';
+                const btn = document.createElement("button");
+                btn.type = "button";
                 btn.className = `w-full text-left py-2.5 px-3.5 rounded-2xl border transition cursor-pointer ${
-                    active ? 't-btn-pri border-transparent shadow-sm' : 't-sub hover:border-amber-500/50'
+                    active ? "t-btn-pri border-transparent shadow-sm" : "t-sub hover:border-amber-500/50"
                 }`;
                 btn.innerHTML = `
                     <div class="font-extrabold text-sm">${escapeHtml(raceObj.name)}</div>
-                    <div class="text-xs mt-0.5 ${active ? 'opacity-90' : 't-muted'} leading-snug">${escapeHtml(raceObj.desc)}</div>
+                    <div class="text-xs mt-0.5 ${active ? "opacity-90" : "t-muted"} leading-snug">${escapeHtml(raceObj.desc)}</div>
                 `;
                 btn.onclick = () => {
                     if (rcHalfBreed) {
@@ -1489,24 +1718,24 @@
                 rcRacesList.appendChild(btn);
             });
 
-            rcClassesList.innerHTML = '';
+            rcClassesList.innerHTML = "";
             CLASSES.forEach(clsObj => {
                 const active = rcSelectedClasses.includes(clsObj.name);
-                const btn = document.createElement('button');
-                btn.type = 'button';
+                const btn = document.createElement("button");
+                btn.type = "button";
                 btn.className = `w-full text-left py-2.5 px-3.5 rounded-2xl border transition cursor-pointer ${
-                    active ? 't-btn-pri border-transparent shadow-sm' : 't-sub hover:border-amber-500/50'
+                    active ? "t-btn-pri border-transparent shadow-sm" : "t-sub hover:border-amber-500/50"
                 }`;
                 btn.innerHTML = `
                     <div class="font-extrabold text-sm">${escapeHtml(clsObj.name)}</div>
-                    <div class="text-xs mt-0.5 ${active ? 'opacity-90' : 't-muted'} leading-snug">${escapeHtml(clsObj.desc)}</div>
+                    <div class="text-xs mt-0.5 ${active ? "opacity-90" : "t-muted"} leading-snug">${escapeHtml(clsObj.desc)}</div>
                 `;
                 btn.onclick = () => {
-                    if (rcSuperMunchkin && clsObj.name !== 'Без класу') {
-                        rcSelectedClasses = rcSelectedClasses.filter(c => c !== 'Без класу');
+                    if (rcSuperMunchkin && clsObj.name !== "Без класу") {
+                        rcSelectedClasses = rcSelectedClasses.filter(c => c !== "Без класу");
                         if (rcSelectedClasses.includes(clsObj.name)) {
                             rcSelectedClasses = rcSelectedClasses.filter(c => c !== clsObj.name);
-                            if (rcSelectedClasses.length === 0) rcSelectedClasses = ['Без класу'];
+                            if (rcSelectedClasses.length === 0) rcSelectedClasses = ["Без класу"];
                         } else {
                             if (rcSelectedClasses.length >= 2) rcSelectedClasses.shift();
                             rcSelectedClasses.push(clsObj.name);
@@ -1530,9 +1759,9 @@
                     [`players.${rcPlayerId}.superMunchkin`]: rcSuperMunchkin,
                     [`players.${rcPlayerId}.classes`]: rcSelectedClasses
                 },
-                `🧝 ${p.name}: ${rcSelectedRaces.join('/')} • ${rcSelectedClasses.join('/')}`
+                `🧝 ${p.name}: ${rcSelectedRaces.join("/")} • ${rcSelectedClasses.join("/")}`
             );
-            rcModal.classList.add('hidden');
+            rcModal.classList.add("hidden");
         }
 
         // --- Модалка Проклять ---
@@ -1541,32 +1770,17 @@
             if (!p) return;
             cursePlayerId = pid;
             curseModalTitle.textContent = `☠️ Прокляття: ${p.name}`;
-            customCurseInput.value = '';
-            curseModal.classList.remove('hidden');
+            customCurseInput.value = "";
+            curseModal.classList.remove("hidden");
         }
 
         // --- Модалка QR-коду ---
         function openQrModal() {
             if (!currentRoomCode) return;
             qrRoomCode.textContent = currentRoomCode;
-            qrContainer.innerHTML = '';
             const shareUrl = getRoomShareUrl();
-            try {
-                new QRCode(qrContainer, {
-                    text: shareUrl,
-                    width: 220,
-                    height: 220,
-                    colorDark: '#09090b',
-                    colorLight: '#ffffff'
-                });
-            } catch {
-                const img = document.createElement('img');
-                img.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(shareUrl)}`;
-                img.alt = 'QR-код кімнати';
-                img.className = 'w-[220px] h-[220px]';
-                qrContainer.appendChild(img);
-            }
-            qrModal.classList.remove('hidden');
+            qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(shareUrl)}`;
+            qrModal.classList.remove("hidden");
         }
 
         // --- Модалка підтвердження ---
@@ -1575,147 +1789,158 @@
             confirmModalText.textContent = text;
             confirmOkBtn.textContent = okLabel;
             pendingConfirmAction = onConfirm;
-            confirmModal.classList.remove('hidden');
+            confirmModal.classList.remove("hidden");
         }
 
         // --- Обробники подій ---
-        document.getElementById('lobby-theme-btn').addEventListener('click', toggleTheme);
-        document.getElementById('room-theme-btn').addEventListener('click', toggleTheme);
+        document.getElementById("lobby-theme-btn").addEventListener("click", toggleTheme);
+        document.getElementById("room-theme-btn").addEventListener("click", toggleTheme);
 
-        createRoomBtn.addEventListener('click', createRoom);
-        joinRoomBtn.addEventListener('click', joinRoom);
-        roomCodeInput.addEventListener('input', () => {
-            roomCodeInput.value = roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        createRoomBtn.addEventListener("click", createRoom);
+        joinRoomBtn.addEventListener("click", joinRoom);
+        roomCodeInput.addEventListener("input", () => {
+            roomCodeInput.value = roomCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
         });
-        roomCodeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+        roomCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom(); });
 
-        document.getElementById('copy-link-btn').addEventListener('click', () => copyToClipboard(getRoomShareUrl()));
-        epicModeBtn.addEventListener('click', toggleEpicMode);
+        document.getElementById("copy-link-btn").addEventListener("click", () => copyToClipboard(getRoomShareUrl()));
+        epicModeBtn.addEventListener("click", toggleEpicMode);
 
-        toggleBoardBtn.addEventListener('click', () => {
+        toggleBoardBtn.addEventListener("click", () => {
             isBoardMode = !isBoardMode;
             updateBoardModeUI();
         });
-        sortLevelBtn.addEventListener('click', () => { boardSortBy = 'level'; updateBoardModeUI(); });
-        sortPowerBtn.addEventListener('click', () => { boardSortBy = 'power'; updateBoardModeUI(); });
+        sortLevelBtn.addEventListener("click", () => { boardSortBy = "level"; updateBoardModeUI(); });
+        sortPowerBtn.addEventListener("click", () => { boardSortBy = "power"; updateBoardModeUI(); });
 
         // Онлайн-модалка
-        document.getElementById('open-online-btn').addEventListener('click', () => {
+        document.getElementById("open-online-btn").addEventListener("click", () => {
             renderOnlineUsers();
-            onlineModal.classList.remove('hidden');
+            onlineModal.classList.remove("hidden");
         });
-        document.getElementById('close-online-btn').addEventListener('click', () => onlineModal.classList.add('hidden'));
-        onlineModal.addEventListener('click', (e) => { if (e.target === onlineModal) onlineModal.classList.add('hidden'); });
+        document.getElementById("close-online-btn").addEventListener("click", () => onlineModal.classList.add("hidden"));
+        onlineModal.addEventListener("click", (e) => { if (e.target === onlineModal) onlineModal.classList.add("hidden"); });
+
+        // Меню кімнати
+        document.getElementById("open-settings-btn").addEventListener("click", () => settingsModal.classList.remove("hidden"));
+        document.getElementById("close-settings-btn").addEventListener("click", () => settingsModal.classList.add("hidden"));
+        settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) settingsModal.classList.add("hidden"); });
+        document.getElementById("menu-add-player-btn").addEventListener("click", () => {
+            settingsModal.classList.add("hidden");
+            openPlayerModal(null);
+        });
+        document.getElementById("menu-epic-btn").addEventListener("click", toggleEpicMode);
 
         // Пам'ятка ходу
-        document.getElementById('open-cheatsheet-btn').addEventListener('click', () => cheatsheetModal.classList.remove('hidden'));
-        document.getElementById('close-cheatsheet-btn').addEventListener('click', () => cheatsheetModal.classList.add('hidden'));
-        document.getElementById('ok-cheatsheet-btn').addEventListener('click', () => cheatsheetModal.classList.add('hidden'));
-        cheatsheetModal.addEventListener('click', (e) => { if (e.target === cheatsheetModal) cheatsheetModal.classList.add('hidden'); });
+        document.getElementById("open-cheatsheet-btn").addEventListener("click", () => cheatsheetModal.classList.remove("hidden"));
+        document.getElementById("close-cheatsheet-btn").addEventListener("click", () => cheatsheetModal.classList.add("hidden"));
+        document.getElementById("ok-cheatsheet-btn").addEventListener("click", () => cheatsheetModal.classList.add("hidden"));
+        cheatsheetModal.addEventListener("click", (e) => { if (e.target === cheatsheetModal) cheatsheetModal.classList.add("hidden"); });
 
         // Прокляття
-        document.getElementById('close-curse-btn').addEventListener('click', () => curseModal.classList.add('hidden'));
-        curseModal.addEventListener('click', (e) => { if (e.target === curseModal) curseModal.classList.add('hidden'); });
-        document.getElementById('add-curse-chicken').addEventListener('click', () => {
-            addCurseToPlayer(cursePlayerId, '🐔', 'Курка на голові', '-1 до кидків');
+        document.getElementById("close-curse-btn").addEventListener("click", () => curseModal.classList.add("hidden"));
+        curseModal.addEventListener("click", (e) => { if (e.target === curseModal) curseModal.classList.add("hidden"); });
+        document.getElementById("add-curse-chicken").addEventListener("click", () => {
+            addCurseToPlayer(cursePlayerId, "🐔", "Курка на голові", "-1 до кидків");
         });
-        document.getElementById('add-curse-mirror').addEventListener('click', () => {
-            addCurseToPlayer(cursePlayerId, '🪞', 'Зле дзеркало', 'без шмоток, крім броні');
+        document.getElementById("add-curse-mirror").addEventListener("click", () => {
+            addCurseToPlayer(cursePlayerId, "🪞", "Зле дзеркало", "без шмоток, крім броні");
         });
-        document.getElementById('add-curse-custom-btn').addEventListener('click', () => {
+        document.getElementById("add-curse-custom-btn").addEventListener("click", () => {
             const text = customCurseInput.value.trim();
             if (!text) { customCurseInput.focus(); return; }
-            addCurseToPlayer(cursePlayerId, '☠️', text, '');
+            addCurseToPlayer(cursePlayerId, "☠️", text, "");
         });
-        customCurseInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') document.getElementById('add-curse-custom-btn').click();
+        customCurseInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") document.getElementById("add-curse-custom-btn").click();
         });
 
         // Шторка Хроніки
         function openLogDrawer() {
-            logBackdrop.classList.remove('hidden');
-            logDrawer.classList.remove('drawer-closed');
-            logDrawer.classList.add('drawer-open');
+            logBackdrop.classList.remove("hidden");
+            logDrawer.classList.remove("drawer-closed");
+            logDrawer.classList.add("drawer-open");
         }
         function closeLogDrawer() {
-            logBackdrop.classList.add('hidden');
-            logDrawer.classList.remove('drawer-open');
-            logDrawer.classList.add('drawer-closed');
+            logBackdrop.classList.add("hidden");
+            logDrawer.classList.remove("drawer-open");
+            logDrawer.classList.add("drawer-closed");
         }
-        document.getElementById('open-log-btn').addEventListener('click', openLogDrawer);
-        document.getElementById('close-log-btn').addEventListener('click', closeLogDrawer);
-        logBackdrop.addEventListener('click', closeLogDrawer);
+        document.getElementById("open-log-btn").addEventListener("click", openLogDrawer);
+        document.getElementById("close-log-btn").addEventListener("click", closeLogDrawer);
+        logBackdrop.addEventListener("click", closeLogDrawer);
 
         // QR-модалка
-        document.getElementById('open-qr-btn').addEventListener('click', openQrModal);
-        document.getElementById('close-qr-btn').addEventListener('click', () => qrModal.classList.add('hidden'));
-        document.getElementById('qr-copy-btn').addEventListener('click', () => copyToClipboard(getRoomShareUrl()));
-        qrModal.addEventListener('click', (e) => { if (e.target === qrModal) qrModal.classList.add('hidden'); });
+        document.getElementById("open-qr-btn").addEventListener("click", openQrModal);
+        document.getElementById("close-qr-btn").addEventListener("click", () => qrModal.classList.add("hidden"));
+        document.getElementById("qr-copy-btn").addEventListener("click", () => copyToClipboard(getRoomShareUrl()));
+        qrModal.addEventListener("click", (e) => { if (e.target === qrModal) qrModal.classList.add("hidden"); });
 
         // Модалка гравця
-        document.getElementById('add-player-btn').addEventListener('click', () => openPlayerModal(null));
-        document.getElementById('empty-add-player-btn').addEventListener('click', () => openPlayerModal(null));
-        document.getElementById('cancel-player-modal-btn').addEventListener('click', () => playerModal.classList.add('hidden'));
-        document.getElementById('save-player-modal-btn').addEventListener('click', savePlayerModal);
-        modalPlayerName.addEventListener('keydown', (e) => { if (e.key === 'Enter') savePlayerModal(); });
-        playerModal.addEventListener('click', (e) => { if (e.target === playerModal) playerModal.classList.add('hidden'); });
+        document.getElementById("add-player-btn").addEventListener("click", () => openPlayerModal(null));
+        document.getElementById("empty-add-player-btn").addEventListener("click", () => openPlayerModal(null));
+        document.getElementById("cancel-player-modal-btn").addEventListener("click", () => playerModal.classList.add("hidden"));
+        document.getElementById("save-player-modal-btn").addEventListener("click", savePlayerModal);
+        modalPlayerName.addEventListener("keydown", (e) => { if (e.key === "Enter") savePlayerModal(); });
+        playerModal.addEventListener("click", (e) => { if (e.target === playerModal) playerModal.classList.add("hidden"); });
 
         // Модалка Раси/Класу
-        rcHalfbreedToggle.addEventListener('change', () => {
+        rcHalfbreedToggle.addEventListener("change", () => {
             rcHalfBreed = rcHalfbreedToggle.checked;
             if (!rcHalfBreed && rcSelectedRaces.length > 1) rcSelectedRaces = [rcSelectedRaces[0]];
             renderRcOptions();
         });
-        rcSupermunchkinToggle.addEventListener('change', () => {
+        rcSupermunchkinToggle.addEventListener("change", () => {
             rcSuperMunchkin = rcSupermunchkinToggle.checked;
             if (!rcSuperMunchkin && rcSelectedClasses.length > 1) rcSelectedClasses = [rcSelectedClasses[0]];
             renderRcOptions();
         });
-        document.getElementById('close-rc-btn').addEventListener('click', () => rcModal.classList.add('hidden'));
-        document.getElementById('save-rc-btn').addEventListener('click', saveRcModal);
-        rcModal.addEventListener('click', (e) => { if (e.target === rcModal) rcModal.classList.add('hidden'); });
+        document.getElementById("close-rc-btn").addEventListener("click", () => rcModal.classList.add("hidden"));
+        document.getElementById("save-rc-btn").addEventListener("click", saveRcModal);
+        rcModal.addEventListener("click", (e) => { if (e.target === rcModal) rcModal.classList.add("hidden"); });
 
         // Нова партія та вихід
-        document.getElementById('reset-room-btn').addEventListener('click', () => {
-            openConfirmModal('Нова партія?', 'Усі гравці повернуться на 1 рівень, шмотки стануть 0, а прокляття та штрафи приберуться.', 'Скинути', resetAllPlayers);
+        document.getElementById("reset-room-btn").addEventListener("click", () => {
+            settingsModal.classList.add("hidden");
+            openConfirmModal("Нова партія?", "Усі гравці повернуться на 1 рівень, шмотки стануть 0, а прокляття та штрафи приберуться.", "Скинути", resetAllPlayers);
         });
-        document.getElementById('leave-room-btn').addEventListener('click', leaveRoom);
+        document.getElementById("leave-room-btn").addEventListener("click", leaveRoom);
 
         // Підтвердження
-        document.getElementById('confirm-cancel-btn').addEventListener('click', () => { confirmModal.classList.add('hidden'); pendingConfirmAction = null; });
-        confirmOkBtn.addEventListener('click', () => {
+        document.getElementById("confirm-cancel-btn").addEventListener("click", () => { confirmModal.classList.add("hidden"); pendingConfirmAction = null; });
+        confirmOkBtn.addEventListener("click", () => {
             if (pendingConfirmAction) pendingConfirmAction();
-            confirmModal.classList.add('hidden');
+            confirmModal.classList.add("hidden");
             pendingConfirmAction = null;
         });
-        confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.classList.add('hidden'); });
+        confirmModal.addEventListener("click", (e) => { if (e.target === confirmModal) confirmModal.classList.add("hidden"); });
 
         // Делегування кліків по картках гравців
-        playersGrid.addEventListener('click', (e) => {
-            const btn = e.target.closest('button[data-action]');
+        playersGrid.addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-action]");
             if (!btn) return;
             const action = btn.dataset.action;
             const id = btn.dataset.id;
 
-            if (action === 'level-minus') changeLevel(id, -1);
-            else if (action === 'level-plus') changeLevel(id, 1);
-            else if (action === 'gear-minus') changeGear(id, -1);
-            else if (action === 'gear-plus') changeGear(id, 1);
-            else if (action === 'toggle-gender') toggleGender(id);
-            else if (action === 'clear-penalty') clearGenderPenalty(id);
-            else if (action === 'open-curse') openCurseModal(id);
-            else if (action === 'remove-curse') removeCurseFromPlayer(id, btn.dataset.curseId);
-            else if (action === 'edit-player') openPlayerModal(id);
-            else if (action === 'edit-rc') openRcModal(id);
-            else if (action === 'death') {
-                openConfirmModal('💀 Помер?', `Скинути бонус шмоток гравця «${btn.dataset.name}» у 0? Рівень, раса і клас залишаться.`, 'Так, помер', () => killPlayer(id));
-            } else if (action === 'delete') {
-                openConfirmModal('Видалити гравця?', `Видалити «${btn.dataset.name}» з поточної кімнати?`, 'Видалити', () => deletePlayer(id));
+            if (action === "level-minus") changeLevel(id, -1);
+            else if (action === "level-plus") changeLevel(id, 1);
+            else if (action === "gear-minus") changeGear(id, -1);
+            else if (action === "gear-plus") changeGear(id, 1);
+            else if (action === "toggle-gender") toggleGender(id);
+            else if (action === "clear-penalty") clearGenderPenalty(id);
+            else if (action === "open-curse") openCurseModal(id);
+            else if (action === "remove-curse") removeCurseFromPlayer(id, btn.dataset.curseId);
+            else if (action === "edit-player") openPlayerModal(id);
+            else if (action === "edit-rc") openRcModal(id);
+            else if (action === "death") {
+                openConfirmModal("💀 Помер?", `Скинути бонус шмоток гравця «${btn.dataset.name}» у 0? Рівень, раса, клас і прокляття залишаться.`, "Так, помер", () => killPlayer(id));
+            } else if (action === "delete") {
+                openConfirmModal("Видалити гравця?", `Видалити «${btn.dataset.name}» з поточної кімнати?`, "Видалити", () => deletePlayer(id));
             }
         });
 
         // Оновлення онлайну при поверненні на вкладку
-        document.addEventListener('visibilitychange', () => {
+        document.addEventListener("visibilitychange", () => {
             if (!document.hidden && currentRoomCode) sendHeartbeat();
         });
 
