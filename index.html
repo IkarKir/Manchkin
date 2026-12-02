@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Манчкін Трекер v3.0</title>
+    <title>Манчкін Трекер v3.0.1</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Font: Inter -->
@@ -104,7 +104,7 @@
                 </div>
                 <div>
                     <h1 class="text-2xl font-black tracking-tight leading-none text-zinc-100">Манчкін Трекер</h1>
-                    <p class="text-zinc-400 text-xs font-medium mt-1">Жива синхронізація партії • v3.0</p>
+                    <p class="text-zinc-400 text-xs font-medium mt-1">Жива синхронізація партії • v3.0.1</p>
                 </div>
             </div>
 
@@ -121,13 +121,13 @@
                 >
             </div>
 
-            <!-- Avatar Picker -->
+            <!-- Avatar Picker (30 emojis) -->
             <div class="mb-4">
                 <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Аватарка</label>
                 <div id="lobby-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-32 overflow-y-auto p-1.5 bg-zinc-950 border border-zinc-800 rounded-2xl"></div>
             </div>
 
-            <!-- Color Picker -->
+            <!-- Color Picker (14 vibrant colors) -->
             <div class="mb-5">
                 <label class="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">Колір картки</label>
                 <div id="lobby-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2 bg-zinc-950 border border-zinc-800 rounded-2xl"></div>
@@ -202,7 +202,7 @@
 
         <footer class="mt-6 text-center">
             <span class="inline-block bg-zinc-900 border border-zinc-800 px-3.5 py-1 rounded-full text-[11px] font-bold text-zinc-500">
-                Манчкін Трекер v3.0
+                Манчкін Трекер v3.0.1
             </span>
         </footer>
     </main>
@@ -214,12 +214,12 @@
         <!-- Sticky Top Header -->
         <header class="sticky top-0 z-30 bg-zinc-950/90 border-b border-zinc-800 backdrop-blur-md">
             <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <!-- Left: Room Code, Online, Host & DLC Badges -->
+                <!-- Left: Clickable Room Code (opens QR Modal), Online, Host & DLC Badges -->
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <button id="copy-link-btn" type="button" title="Скопіювати посилання на кімнату" class="bg-zinc-900 hover:border-amber-500 border border-zinc-800 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                    <button id="open-qr-btn" type="button" title="Відкрити QR-код та запрошення" class="bg-zinc-900 hover:border-amber-500 border border-zinc-800 px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
                         <span class="text-xs text-zinc-400 font-bold hidden sm:inline">Кімната</span>
                         <span id="display-room-code" class="font-mono font-black text-sm sm:text-base tracking-widest text-amber-400">----</span>
-                        <span class="text-xs">📋</span>
+                        <span class="text-xs">📱</span>
                     </button>
 
                     <button id="open-online-btn" type="button" title="Хто зараз онлайн" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
@@ -237,10 +237,14 @@
                     <div id="dlc-badges" class="flex items-center gap-1 flex-wrap"></div>
                 </div>
 
-                <!-- Right: Tools -->
+                <!-- Right: Tools (Табло, Правила, Хроніка, Вихід) -->
                 <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="open-scoreboard-btn" type="button" title="Загальне табло для столу" class="bg-zinc-900 hover:bg-zinc-800 hover:border-amber-500/50 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                        📺 <span class="hidden sm:inline">Табло</span>
+                    </button>
+
                     <button id="open-rules-btn" type="button" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                        ❓ Правила
+                        ❓ <span class="hidden sm:inline">Правила</span>
                     </button>
 
                     <button id="open-log-btn" type="button" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
@@ -282,9 +286,60 @@
 
         <footer class="py-4 text-center">
             <span class="inline-block bg-zinc-900 border border-zinc-800 px-3.5 py-1 rounded-full text-[11px] font-bold text-zinc-500">
-                Манчкін Трекер v3.0
+                Манчкін Трекер v3.0.1
             </span>
         </footer>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: QR CODE & INVITE                    -->
+    <!-- ========================================== -->
+    <div id="qr-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-6 text-center shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-black flex items-center gap-2">📱 Запросити в кімнату</h2>
+                <button id="close-qr-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
+            </div>
+
+            <div class="bg-white p-3.5 rounded-2xl inline-block mb-4 shadow-lg">
+                <img
+                    id="qr-code-img"
+                    src=""
+                    alt="QR-код кімнати"
+                    class="w-56 h-56 block rounded-lg"
+                    onerror="this.src='https://placehold.co/240x240/18181b/f59e0b?text=QR+Error'"
+                >
+            </div>
+
+            <div class="mb-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-zinc-400">Код кімнати</div>
+                <div id="qr-modal-code" class="font-mono font-black text-3xl tracking-[0.25em] text-amber-400 mt-0.5">----</div>
+            </div>
+
+            <button id="qr-copy-link-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black py-3.5 rounded-2xl transition active:scale-95 cursor-pointer">
+                📋 Скопіювати посилання
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: ЗАГАЛЬНЕ ТАБЛО (SCOREBOARD)         -->
+    <!-- ========================================== -->
+    <div id="scoreboard-modal" class="hidden fixed inset-0 z-50 bg-zinc-950/95 backdrop-blur-md flex flex-col p-3 sm:p-6">
+        <div class="max-w-6xl w-full mx-auto flex items-center justify-between gap-3 mb-4 shrink-0">
+            <div class="flex items-center gap-2.5">
+                <span class="text-2xl sm:text-3xl">📺</span>
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-black tracking-tight leading-none">Загальне табло</h2>
+                    <p class="text-xs text-zinc-400 font-semibold mt-1">Кімната <span id="scoreboard-room-code" class="font-mono text-amber-400 font-black">----</span> • Сортування за рівнем та силою</p>
+                </div>
+            </div>
+            <button id="close-scoreboard-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-4 py-2 rounded-xl text-sm font-extrabold cursor-pointer transition active:scale-95">
+                ✕ Закрити
+            </button>
+        </div>
+
+        <div id="scoreboard-list" class="max-w-6xl w-full mx-auto flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-3 content-start pb-6"></div>
     </div>
 
     <!-- ========================================== -->
@@ -325,7 +380,7 @@
             <!-- Tabs -->
             <div class="grid grid-cols-2 gap-1.5 bg-zinc-950 border border-zinc-800 p-1 rounded-2xl mb-4 shrink-0">
                 <button id="tab-flow-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-amber-500 text-zinc-950">
-                    🗺️ Алгоритм ходу
+                    🗺️ Хід гри
                 </button>
                 <button id="tab-disputes-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer text-zinc-400">
                     ⚖️ Спірні правила
@@ -336,103 +391,40 @@
             <div class="flex-1 overflow-y-auto pr-0.5">
                 <!-- TAB 1: VISUAL FLOWCHART -->
                 <div id="tab-flow-content" class="space-y-2.5 text-xs sm:text-sm">
-                    <div class="bg-zinc-950 border border-zinc-700 rounded-2xl p-2.5 text-center">
-                        <div class="font-black text-amber-400">🏁 Початок ходу</div>
-                    </div>
-
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
-
-                    <div class="bg-zinc-950 border-2 border-amber-500/60 rounded-2xl p-3 text-center">
-                        <div class="font-black text-sm sm:text-base">🚪 Відкрий Двері у відкриту</div>
-                        <div class="text-zinc-400 text-xs mt-0.5">Першою дією тягнеш верхню карту Дверей горілиць</div>
-                    </div>
-
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
-
-                    <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
-                        <div class="text-center font-black text-sm mb-2.5">◆ Там монстр?</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div class="rounded-2xl border-2 border-emerald-500/60 bg-emerald-500/10 p-3 flex flex-col justify-between">
-                                <div>
-                                    <span class="inline-block bg-emerald-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">ТАК</span>
-                                    <div class="font-extrabold text-sm">Одразу починається ⚔️ БІЙ!</div>
-                                    <div class="text-zinc-400 text-xs mt-1">Переходь до блоку бою нижче.</div>
-                                </div>
-                                <div class="mt-2 text-right font-black text-emerald-400 text-xs">➔ ⚔️ БІЙ</div>
-                            </div>
-
-                            <div class="rounded-2xl border-2 border-red-500/50 bg-red-500/10 p-3">
-                                <span class="inline-block bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">НІ</span>
-                                <div class="text-xs text-zinc-300 leading-snug mb-2">
-                                    Прокляття діє одразу; іншу карту береш у руку.
-                                </div>
-                                <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-2.5">
-                                    <div class="font-extrabold text-xs text-center mb-2">◆ Вибір дії:</div>
-                                    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                                        <div class="rounded-lg border border-emerald-500/50 bg-emerald-500/10 p-1.5 text-center">
-                                            <span class="font-black text-emerald-400 block">Шукай неприємності</span>
-                                            <span class="block text-zinc-400 text-[10px] mt-0.5">Монстр з руки ➔ ⚔️ БІЙ</span>
-                                        </div>
-                                        <div class="rounded-lg border border-amber-500/50 bg-amber-500/10 p-1.5 text-center">
-                                            <span class="font-black text-amber-400 block">Обшук кімнати</span>
-                                            <span class="block text-zinc-400 text-[10px] mt-0.5">Двері в закриту ➔ Кінець</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
-
-                    <div class="rounded-2xl border-2 border-orange-500/70 bg-orange-500/5 p-3 sm:p-4">
-                        <div class="text-center mb-3">
-                            <div class="font-black text-base text-orange-400">⚔️ БІЙ</div>
-                            <div class="font-extrabold text-xs sm:text-sm mt-1">◆ Переміг?</div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <div class="rounded-2xl border-2 border-emerald-500/60 bg-emerald-500/10 p-3 flex flex-col justify-between">
-                                <div>
-                                    <span class="inline-block bg-emerald-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">ТАК</span>
-                                    <div class="font-black text-sm text-emerald-400">🏆 Перемога!</div>
-                                    <p class="mt-1.5 text-xs text-zinc-300 leading-snug">
-                                        Забираєш <strong>рівні + Скарби</strong>, далі переходиш до кінця ходу.
-                                    </p>
-                                </div>
-                                <div class="mt-2 text-right font-black text-emerald-400 text-xs">➔ 🎒 Кінець ходу</div>
-                            </div>
-
-                            <div class="rounded-2xl border-2 border-red-500/60 bg-red-500/10 p-3">
-                                <span class="inline-block bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded-full mb-1.5">НІ</span>
-                                <div class="font-black text-sm text-red-400">🏃 Змивка (кидок 5–6)</div>
-                                <div class="space-y-1.5 text-xs mt-2">
-                                    <div class="bg-zinc-900 border border-emerald-500/40 rounded-xl p-2">
-                                        <span class="font-black text-emerald-400">Втік:</span> гуд, але кімнату <strong>не обшукуєш</strong>.
-                                    </div>
-                                    <div class="bg-zinc-900 border border-red-500/40 rounded-xl p-2">
-                                        <span class="font-black text-red-400">Не втік:</span> отримуєш <strong>паскудство</strong> від монстра.
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
-
-                    <div class="bg-zinc-950 border-2 border-purple-500/60 rounded-2xl p-3 sm:p-4">
-                        <div class="text-center font-black text-sm sm:text-base text-purple-300 mb-1">🎒 Кінець ходу — Від щедрот</div>
-                        <p class="text-center text-xs sm:text-sm font-semibold mb-2.5">
-                            Ліміт руки: <strong>5 карт</strong> (<strong>6</strong> у Гнома). Якщо зайві:
+                    <div class="bg-zinc-950 border-2 border-amber-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-amber-400">1. 🚪 Вибити двері</div>
+                        <p class="text-zinc-300 mt-1 leading-snug">
+                            На початку ходу першим ділом тягнеш верхню карту <strong>Дверей у відкриту</strong>.
                         </p>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                            <div class="bg-zinc-900 border border-emerald-500/40 rounded-xl p-2.5">
-                                <span class="font-black text-emerald-400">Ти найслабший:</span> просто <strong>скидаєш</strong> зайві у скид.
-                            </div>
-                            <div class="bg-zinc-900 border border-amber-500/40 rounded-xl p-2.5">
-                                <span class="font-black text-amber-400">Є слабші:</span> <strong>віддаєш</strong> зайві гравцю з найнижчим рівнем.
-                            </div>
-                        </div>
+                    </div>
+
+                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
+
+                    <div class="bg-zinc-950 border-2 border-orange-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-orange-400">2. ⚔️ Бій / Прокляття / Інше</div>
+                        <ul class="mt-1.5 space-y-1 text-zinc-300 leading-snug list-disc pl-4">
+                            <li><strong>Монстр:</strong> б'єшся (або просиш допомогу / змиваєшся на <strong>5–6</strong>).</li>
+                            <li><strong>Прокляття:</strong> діє одразу на тебе.</li>
+                            <li><strong>Інша карта:</strong> береш її на руку.</li>
+                        </ul>
+                    </div>
+
+                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
+
+                    <div class="bg-zinc-950 border-2 border-emerald-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-emerald-400">3. 🔍 Шукати неприємності або Чистити нички</div>
+                        <p class="text-zinc-300 mt-1 leading-snug">
+                            Якщо за дверима <strong>монстра не було</strong>: або граєш монстра з руки (і б'єшся з ним), або тягнеш ще одну карту <strong>Дверей взакриту</strong> на руку.
+                        </p>
+                    </div>
+
+                    <div class="flex justify-center text-zinc-500 font-black leading-none">↓</div>
+
+                    <div class="bg-zinc-950 border-2 border-purple-500/60 rounded-2xl p-3.5">
+                        <div class="font-black text-sm sm:text-base text-purple-300">4. 🎁 Щедрість</div>
+                        <p class="text-zinc-300 mt-1 leading-snug">
+                            Наприкінці ходу на руці має бути не більше <strong>5 карт</strong> (у Гнома — <strong>6</strong>). Зайве віддай гравцю з найменшим рівнем (або скинь у скид, якщо найслабший — ти).
+                        </p>
                     </div>
                 </div>
 
@@ -443,35 +435,35 @@
                         <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
                             <li><strong>Карта важливіша за правила</strong> (крім цих 4 пунктів).</li>
                             <li>Рівень не падає <strong>нижче 1</strong> (бойова сила може бути в мінусі).</li>
-                            <li><strong>10-й переможний рівень</strong> отримується <strong>тільки</strong> за вбивство монстра (або Божественним втручанням).</li>
-                            <li>Нагороду за монстра отримуєш <strong>лише після завершення бою</strong>.</li>
+                            <li><strong>Переможний 10-й рівень</strong> — тільки за вбивство монстра (або Божественним втручанням).</li>
+                            <li>Нагороду за монстра дають <strong>після завершення бою</strong>.</li>
                         </ul>
                     </div>
 
                     <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
                         <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">🃏 Коли грати карти</h3>
                         <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
-                            <li><strong>На початку ходу:</strong> першою дією тягнеш Двері <strong>у відкриту</strong>.</li>
-                            <li><strong>Манатки (шмотки):</strong> можна змінювати та викладати <strong>будь-коли поза боєм</strong>.</li>
-                            <li><strong>Обмін:</strong> мінятися можна <strong>будь-якими картами будь-коли</strong>.</li>
-                            <li><strong>Прокляття / Отримати рівень:</strong> будь-коли на будь-кого; <strong>зілля</strong> — у будь-якому бою.</li>
+                            <li><strong>Прокляття й «Отримати рівень»:</strong> будь-коли на будь-кого; <strong>разові зілля</strong> — у будь-якому бою.</li>
+                            <li><strong>Манатки (шмотки):</strong> можна змінювати в <strong>будь-який момент, коли ти поза боєм</strong>.</li>
+                            <li><strong>Обмін:</strong> мінятися можна <strong>будь-якими картами будь-коли</strong> (більше хаосу — більше фану!).</li>
+                            <li><strong>Раса / Клас:</strong> скинути свою расу або клас можна будь-коли.</li>
                         </ul>
                     </div>
 
                     <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
                         <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">💀 Смерть і мародерство</h3>
                         <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
-                            <li><strong>Зберігаєш:</strong> рівень, расу, клас, Напівкровку / Суперманчкіна та тривалі прокляття.</li>
-                            <li>Усі шмотки зі столу та карти з руки викладаєш у відкриту — гравці розбирають <strong>по 1 карті від найвищого рівня до найнижчого</strong>, решта йде у скид.</li>
-                            <li>Оживаєш на початку ходу наступного гравця; перед своїм ходом набираєш <strong>4 Двері + 4 Скарби</strong>.</li>
+                            <li><strong>Зберігаєш:</strong> рівень, расу, клас, Суперманчкіна / Напівкровку та тривалі прокляття.</li>
+                            <li>Решту викладаєш у відкриту — гравці розбирають <strong>по 1 карті від найвищого рівня до найнижчого</strong>, залишок у скид.</li>
+                            <li>Оживаєш на початку наступного ходу, перед своїм ходом береш <strong>4 Двері + 4 Скарби</strong>.</li>
                         </ul>
                     </div>
 
                     <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-3.5">
-                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">🎒 Шмотки, слоти і продаж</h3>
+                        <h3 class="font-black text-sm sm:text-base text-amber-400 mb-2">🎒 Шмотки і торгівля</h3>
                         <ul class="space-y-1.5 list-disc pl-4 text-zinc-300 leading-snug">
-                            <li><strong>Слоти:</strong> 1 головняк, 1 бронік, 1 взуття, 2 руки (або 1 дворучна) + макс. <strong>1 Велика шмотка</strong> (Гном носить скільки завгодно).</li>
-                            <li><strong>Продаж:</strong> тільки у свій хід поза боєм — <strong>1000 голди = 1 рівень</strong>, без здачі, переможний рівень купити не можна.</li>
+                            <li><strong>Слоти:</strong> 1 головняк, 1 бронік, 1 взуття, 2 руки (або 1 дворучна) + <strong>1 Велика шмотка</strong> (Гном — безліміт).</li>
+                            <li><strong>Продаж:</strong> тільки у свій хід поза боєм — <strong>1000 золотих = 1 рівень</strong>, без здачі, переможний рівень не купиш.</li>
                             <li><strong>Помічник у бою</strong> може бути лише один.</li>
                         </ul>
                     </div>
@@ -506,7 +498,7 @@
     <div id="curse-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-sm bg-zinc-900 border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-2xl">
             <div class="flex items-center justify-between mb-4">
-                <h2 id="curse-modal-title" class="text-lg font-black">☠️ Прокляття</h2>
+                <h2 id="curse-modal-title" class="text-lg font-black">⚡ Прокляття</h2>
                 <button id="close-curse-btn" type="button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 px-3 py-1 rounded-xl text-sm font-bold cursor-pointer">✕</button>
             </div>
 
@@ -647,15 +639,15 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- APPLICATION LOGIC & FIREBASE (v11.6.1)     -->
+    <!-- APPLICATION LOGIC & FIREBASE (v10.12.2)    -->
     <!-- ========================================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // =========================================================================
-        // FIREBASE CONFIGURATION
+        // HARDCODED FIREBASE CONFIGURATION
         // =========================================================================
         const firebaseConfig = {
             apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
@@ -666,42 +658,51 @@
             appId: "1:466890864294:web:0ee9fddd21b62ff2c66667"
         };
 
-        const APP_ID = typeof __app_id !== "undefined" ? __app_id : "manchkin-live";
+        const APP_ID = "manchkin-live";
 
-        // --- Avatars & Colors ---
+        // --- 30 Fantasy / Fun Avatars ---
         const AVATARS = [
             "🧙‍♂️", "🧝‍♀️", "⚔️", "🛡️", "🗡️", "🏹",
             "🪓", "👑", "🐉", "💀", "🧛", "🧟",
             "👺", "👹", "🧚", "🧞", "🐺", "🦉",
-            "🦇", "🍺", "💰", "💎", "🔮", "🎲"
+            "🦇", "🍺", "💰", "💎", "🔮", "🎲",
+            "🔥", "⚡", "🍄", "🦊", "🦁", "🦄"
         ];
 
+        // --- 14 Vibrant Accent Colors ---
         const COLORS = [
-            { id: "amber",   name: "Золотий",       hex: "#d97706" },
-            { id: "crimson", name: "Рубіновий",     hex: "#be123c" },
-            { id: "emerald", name: "Смарагдовий",   hex: "#059669" },
-            { id: "indigo",  name: "Індіго",        hex: "#4338ca" },
-            { id: "purple",  name: "Пурпуровий",    hex: "#7e22ce" },
-            { id: "teal",    name: "Бірюзовий",     hex: "#0f766e" },
-            { id: "copper",  name: "Мідний",        hex: "#c2410c" }
+            { id: "amber",   name: "Золотий",       hex: "#f59e0b" },
+            { id: "crimson", name: "Рубіновий",     hex: "#e11d48" },
+            { id: "emerald", name: "Смарагдовий",   hex: "#10b981" },
+            { id: "indigo",  name: "Індіго",        hex: "#6366f1" },
+            { id: "purple",  name: "Пурпуровий",    hex: "#a855f7" },
+            { id: "teal",    name: "Бірюзовий",     hex: "#14b8a6" },
+            { id: "orange",  name: "Вогняний",      hex: "#f97316" },
+            { id: "sky",     name: "Небесний",      hex: "#0ea5e9" },
+            { id: "pink",    name: "Рожевий",       hex: "#ec4899" },
+            { id: "lime",    name: "Лаймовий",      hex: "#84cc16" },
+            { id: "red",     name: "Червоний",      hex: "#ef4444" },
+            { id: "cyan",    name: "Ціан",          hex: "#06b6d4" },
+            { id: "violet",  name: "Фіолетовий",    hex: "#8b5cf6" },
+            { id: "yellow",  name: "Сонячний",      hex: "#eab308" }
         ];
 
         // --- Races (Base + DLC 2 Orc) ---
         const RACES = [
-            { name: "Людина",   icon: "👤", dlc: "base", desc: "Без особливих здібностей." },
-            { name: "Ельф",     icon: "🧝", dlc: "base", desc: "+1 до змивки; отримує +1 рівень за кожного монстра, якого допоміг перемогти іншому гравцю." },
-            { name: "Гном",     icon: "🪓", dlc: "base", desc: "Може носити скільки завгодно Великих шмоток і тримати до 6 карт на руці." },
-            { name: "Халфлінг", icon: "🦶", dlc: "base", desc: "Може продати 1 шмотку за подвійну ціну раз за хід; може скинути карту, щоб перекинути невдалу змивку." },
-            { name: "Орк",      icon: "👹", dlc: "dlc2", desc: "Може скинути 1 рівень, щоб ігнорувати прокляття; +1 додатковий рівень, якщо переміг монстра сам із перевагою 10+ сили." }
+            { name: "Людина",   icon: "👤", dlc: "base", desc: "Без особливих здібностей та обмежень." },
+            { name: "Ельф",     icon: "🧝", dlc: "base", desc: "+1 до змивки; отримує 1 рівень за кожного монстра, якого допоміг убити." },
+            { name: "Гном",     icon: "🪓", dlc: "base", desc: "Може носити будь-яку кількість Великих шмоток; може мати до 6 карт на руці в кінці ходу." },
+            { name: "Халфлінг", icon: "🦶", dlc: "base", desc: "Раз на хід може продати одну шмотку за подвійну ціну; при невдалій змивці може скинути карту і перекинути кубик." },
+            { name: "Орк",      icon: "👹", dlc: "dlc2", desc: "Може скинути 1 рівень, щоб ігнорувати прокляття; перемігши монстра наодинці з перевагою 10+ сили, отримує додатковий рівень." }
         ];
 
         // --- Classes ---
         const CLASSES = [
             { name: "Без класу", icon: "🚫", desc: "Без особливих здібностей." },
-            { name: "Воїн",      icon: "⚔️", desc: "Перемагає при рівній силі в бою; може скидати до 3 карт за бій, отримуючи +1 до сили за кожну." },
-            { name: "Чарівник",  icon: "🪄", desc: "Скидає до 3 карт для +1 до змивки за кожну; може скинути всю руку (мін. 3 карти), щоб приборкати монстра (забирає скарби без рівня)." },
-            { name: "Клірик",    icon: "✝️", desc: "Може брати карти з верху скиду замість колоди (скидаючи по карті з руки); скидає до 3 карт проти Андедів (+3 за кожну)." },
-            { name: "Злодій",    icon: "🗡️", desc: "Скидає карту, щоб підрізати гравця (-2 у бою) або спробувати вкрасти маленьку шмотку (кидок 4+)." }
+            { name: "Воїн",      icon: "⚔️", desc: "Перемагає при рівній силі в бою; може скинути до 3 карт у бою за +1 сили за кожну." },
+            { name: "Чарівник",  icon: "🪄", desc: "Може скинути до 3 карт за +1 до змивки за кожну; може скинути всю руку, мінімум 3 карти, щоб приборкати одного монстра — забрати скарби без рівня." },
+            { name: "Клірик",    icon: "✝️", desc: "При витягуванні карт у відкриту може взяти верхню карту зі скиду, скинувши карту з руки; може скинути до 3 карт проти Андедів за +3 сили за кожну." },
+            { name: "Злодій",    icon: "🗡️", desc: "Може скинути карту, щоб підрізати гравця на -2 у бою; може скинути карту, щоб спробувати поцупити дрібну шмотку на кидок 4+." }
         ];
 
         // --- Safe localStorage helpers ---
@@ -761,6 +762,14 @@
         const newGameBtn = document.getElementById("new-game-btn");
         const playersGrid = document.getElementById("players-grid");
         const emptyState = document.getElementById("empty-state");
+
+        const qrModal = document.getElementById("qr-modal");
+        const qrCodeImg = document.getElementById("qr-code-img");
+        const qrModalCode = document.getElementById("qr-modal-code");
+
+        const scoreboardModal = document.getElementById("scoreboard-modal");
+        const scoreboardRoomCode = document.getElementById("scoreboard-room-code");
+        const scoreboardList = document.getElementById("scoreboard-list");
 
         const logBackdrop = document.getElementById("log-backdrop");
         const logDrawer = document.getElementById("log-drawer");
@@ -858,6 +867,13 @@
             return char.ownerId === currentUser.uid || isHost();
         }
 
+        function getCombatPower(p) {
+            const level = Number(p.level ?? 1);
+            const gear = Number(p.gear ?? 0);
+            const penalty = p.genderPenalty ? -5 : 0;
+            return level + gear + penalty;
+        }
+
         function getAvailableRaces() {
             const dlc2Enabled = Boolean(currentRoomData?.dlcs?.dlc2);
             return RACES.filter(r => r.dlc === "base" || (r.dlc === "dlc2" && dlc2Enabled));
@@ -906,7 +922,7 @@
             ta.select();
             try {
                 document.execCommand("copy");
-                showToast("Посилання скопійовано!");
+                showToast("📋 Посилання скопійовано!");
             } catch {
                 showToast(`Код кімнати: ${currentRoomCode}`);
             }
@@ -1046,7 +1062,7 @@
             const timeoutId = setTimeout(() => {
                 window.__showFatalError(
                     "Перевищено час очікування (10 сек)",
-                    "Сервер Firebase не відповідає. Перевір з'єднання з інтернетом або конфігурацію Firebase."
+                    "Сервер Firebase не відповідає. Перевір з'єднання з інтернетом."
                 );
             }, 10000);
 
@@ -1057,13 +1073,8 @@
                 db = getFirestore(app);
 
                 setLoadingStep("Авторизація...");
-                if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    currentUser = cred.user;
-                }
+                const cred = await signInAnonymously(auth);
+                currentUser = cred.user;
 
                 setLoadingStep("Готово!");
                 clearTimeout(timeoutId);
@@ -1267,6 +1278,8 @@
             currentRoomCode = null;
             currentRoomData = null;
             playersGrid.innerHTML = "";
+            scoreboardModal.classList.add("hidden");
+            qrModal.classList.add("hidden");
 
             try {
                 const url = new URL(window.location.href);
@@ -1347,7 +1360,7 @@
             const newCurse = { id: generateId("c"), icon, title, subtext };
             updateRoom(
                 { [`players.${pid}.curses`]: [...existing, newCurse] },
-                `☠️ На ${p.name} накладено прокляття: ${icon} ${title}`
+                `⚡ На ${p.name} накладено прокляття: ${icon} ${title}`
             );
             curseModal.classList.add("hidden");
         }
@@ -1378,18 +1391,12 @@
             const entries = Object.entries(currentRoomData.players);
             if (!entries.length) return;
 
-            let maxLvl = 1;
-            entries.forEach(([, p]) => {
-                const lvl = Number(p.level ?? 1);
-                if (lvl > maxLvl) maxLvl = lvl;
-            });
-
             const patch = {};
             const winners = [];
 
             entries.forEach(([pid, p]) => {
                 const lvl = Number(p.level ?? 1);
-                if (lvl === 10 || (maxLvl > 1 && lvl === maxLvl)) {
+                if (lvl >= 10) {
                     patch[`players.${pid}.wins`] = Number(p.wins ?? 0) + 1;
                     winners.push(`${p.avatar || "👑"} ${p.name}`);
                 }
@@ -1425,6 +1432,10 @@
             renderOnlineUsers();
             renderPlayers(currentRoomData.players || {});
             renderLogs(currentRoomData.logs || []);
+
+            if (!scoreboardModal.classList.contains("hidden")) {
+                renderScoreboard();
+            }
         }
 
         function renderPlayers(playersMap) {
@@ -1456,7 +1467,7 @@
                 const editable = canEditChar(p);
                 const level = Number(p.level ?? 1);
                 const gear = Number(p.gear ?? 0);
-                const power = level + gear;
+                const power = getCombatPower(p);
                 const wins = Number(p.wins ?? 0);
                 const isWinner = level >= 10;
                 const isPinned = pinnedIds.includes(id);
@@ -1489,7 +1500,7 @@
                         `) : ""}
                         ${curses.map(c => `
                             <button type="button" data-action="remove-curse" data-id="${id}" data-curse-id="${escapeHtml(c.id)}" title="Натисни, щоб зняти прокляття" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 text-xs font-extrabold px-2.5 py-1 rounded-xl transition cursor-pointer flex items-center gap-1 text-left">
-                                <span>${escapeHtml(c.icon || "☠️")} ${escapeHtml(c.title)}${c.subtext ? ` <span class="font-semibold opacity-80">(${escapeHtml(c.subtext)})</span>` : ""}</span>
+                                <span>${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.title)}${c.subtext ? ` <span class="font-semibold opacity-80">(${escapeHtml(c.subtext)})</span>` : ""}</span>
                                 <span class="opacity-70 shrink-0">✕</span>
                             </button>
                         `).join("")}
@@ -1533,7 +1544,7 @@
 
                     <!-- Total Combat Strength -->
                     <div class="bg-zinc-950 border border-zinc-800 rounded-2xl py-3 px-3 text-center mb-3.5">
-                        <div class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">Бойова сила</div>
+                        <div class="text-[11px] font-bold uppercase tracking-widest text-zinc-400">БОЙОВА СИЛА</div>
                         <div class="text-5xl font-black text-amber-400 tabular-nums leading-none mt-0.5">${power}</div>
                     </div>
 
@@ -1564,13 +1575,83 @@
                             ${editable ? "🧝 Раса / Клас" : "🔒 Раса / Клас"}
                         </button>
                         <button type="button" data-action="open-curse" data-id="${id}" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-300 text-xs font-bold py-2.5 px-2 rounded-xl transition active:scale-95 cursor-pointer truncate">
-                            ☠️ Прокляття
+                            ⚡ Прокляття
                         </button>
                     </div>
                 `;
 
                 playersGrid.appendChild(card);
             });
+        }
+
+        // --- Render Загальне Табло (Scoreboard) ---
+        function renderScoreboard() {
+            scoreboardRoomCode.textContent = currentRoomCode || "----";
+            const playersMap = currentRoomData?.players || {};
+            const list = Object.values(playersMap);
+
+            if (!list.length) {
+                scoreboardList.innerHTML = `<div class="col-span-full text-center text-zinc-500 py-16 text-lg font-bold">У кімнаті поки немає гравців</div>`;
+                return;
+            }
+
+            // Sort by Level DESC, then Combat Power DESC
+            list.sort((a, b) => {
+                const lvlDiff = Number(b.level ?? 1) - Number(a.level ?? 1);
+                if (lvlDiff !== 0) return lvlDiff;
+                return getCombatPower(b) - getCombatPower(a);
+            });
+
+            scoreboardList.innerHTML = list.map((p, idx) => {
+                const level = Number(p.level ?? 1);
+                const gear = Number(p.gear ?? 0);
+                const power = getCombatPower(p);
+                const wins = Number(p.wins ?? 0);
+                const gearStr = gear > 0 ? `+${gear}` : `${gear}`;
+                const colorObj = COLORS.find(c => c.id === p.color) || COLORS[0];
+                const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
+                const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
+                const rcIcons = [
+                    ...racesArr.map(r => findRaceObj(r).icon),
+                    ...classesArr.filter(c => c !== "Без класу").map(c => findClassObj(c).icon)
+                ].join(" ");
+                const curses = Array.isArray(p.curses) ? p.curses : [];
+
+                const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`;
+
+                return `
+                    <div class="bg-zinc-900 border border-zinc-800 border-l-[6px] rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-3 shadow-xl ${level >= 10 ? "winner-card" : ""}" style="border-left-color: ${colorObj.hex};">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="text-xl sm:text-2xl font-black text-zinc-400 w-8 text-center shrink-0">${medal}</div>
+                            <div class="text-3xl sm:text-4xl shrink-0">${p.avatar || "⚔️"}</div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-lg sm:text-xl font-black truncate">${escapeHtml(p.name)}</span>
+                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-xs font-black px-2 py-0.5 rounded-full">👑 ${wins}</span>` : ""}
+                                </div>
+                                <div class="text-xs sm:text-sm text-zinc-400 font-semibold mt-0.5 flex items-center gap-2 flex-wrap">
+                                    <span>${rcIcons}</span>
+                                    <span>•</span>
+                                    <span>Рівень <strong class="text-zinc-100">${level}</strong></span>
+                                    <span>•</span>
+                                    <span>Шмотки <strong class="text-zinc-100">${gearStr}</strong></span>
+                                </div>
+                                ${(p.genderPenalty || curses.length) ? `
+                                    <div class="flex flex-wrap gap-1 mt-1.5">
+                                        ${p.genderPenalty ? `<span class="bg-red-500/20 text-red-400 text-[11px] font-bold px-2 py-0.5 rounded-lg">⚧ -5</span>` : ""}
+                                        ${curses.map(c => `<span class="bg-purple-500/20 text-purple-300 text-[11px] font-bold px-2 py-0.5 rounded-lg">${escapeHtml(c.icon || "⚡")} ${escapeHtml(c.title)}</span>`).join("")}
+                                    </div>
+                                ` : ""}
+                            </div>
+                        </div>
+
+                        <div class="text-right shrink-0 bg-zinc-950 border border-zinc-800 rounded-2xl px-3.5 py-2 min-w-[74px]">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Сила</div>
+                            <div class="text-3xl sm:text-4xl font-black text-amber-400 tabular-nums leading-none mt-0.5">${power}</div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
         }
 
         function renderLogs(logs) {
@@ -1794,7 +1875,7 @@
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             cursePlayerId = pid;
-            curseModalTitle.textContent = `☠️ Прокляття: ${p.name}`;
+            curseModalTitle.textContent = `⚡ Прокляття: ${p.name}`;
             customCurseInput.value = "";
             curseModal.classList.remove("hidden");
         }
@@ -1816,14 +1897,31 @@
         });
         roomCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom(); });
 
-        document.getElementById("copy-link-btn").addEventListener("click", () => copyToClipboard(getRoomShareUrl()));
+        // QR-Code & Invite Modal (triggered by clicking Room Code)
+        document.getElementById("open-qr-btn").addEventListener("click", () => {
+            const shareUrl = getRoomShareUrl();
+            qrModalCode.textContent = currentRoomCode || "----";
+            qrCodeImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(shareUrl)}`;
+            qrModal.classList.remove("hidden");
+        });
+        document.getElementById("close-qr-btn").addEventListener("click", () => qrModal.classList.add("hidden"));
+        qrModal.addEventListener("click", (e) => { if (e.target === qrModal) qrModal.classList.add("hidden"); });
+        document.getElementById("qr-copy-link-btn").addEventListener("click", () => copyToClipboard(getRoomShareUrl()));
+
+        // Загальне табло (Scoreboard Modal)
+        document.getElementById("open-scoreboard-btn").addEventListener("click", () => {
+            renderScoreboard();
+            scoreboardModal.classList.remove("hidden");
+        });
+        document.getElementById("close-scoreboard-btn").addEventListener("click", () => scoreboardModal.classList.add("hidden"));
+
         document.getElementById("leave-room-btn").addEventListener("click", leaveRoom);
 
         newGameBtn.addEventListener("click", () => {
             if (!isHost()) return;
             openConfirmModal(
                 "🔄 Нова гра?",
-                "Переможцям (10 рівень або найвищий) додасться +1 👑. Усі рівні скинуться до 1, шмотки до 0, а прокляття знімуться.",
+                "Гравцям із 10 рівнем додасться +1 👑. Усі рівні скинуться до 1, шмотки до 0, а прокляття та штрафи знімуться.",
                 "Почати нову гру",
                 triggerNewGame
             );
@@ -1868,7 +1966,7 @@
         document.getElementById("add-curse-custom-btn").addEventListener("click", () => {
             const text = customCurseInput.value.trim();
             if (!text) { customCurseInput.focus(); return; }
-            addCurseToPlayer(cursePlayerId, "☠️", text, "");
+            addCurseToPlayer(cursePlayerId, "⚡", text, "");
         });
         customCurseInput.addEventListener("keydown", (e) => {
             if (e.key === "Enter") document.getElementById("add-curse-custom-btn").click();
