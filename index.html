@@ -656,21 +656,15 @@
 
         // =========================================================================
         // FIREBASE CONFIGURATION
-        // Paste your own apiKey / appId below when hosting on GitHub Pages.
-        // If running inside an environment with __firebase_config, it is used automatically.
         // =========================================================================
-        const MANUAL_FIREBASE_CONFIG = {
-            apiKey: "PASTE_YOUR_API_KEY_HERE",
+        const firebaseConfig = {
+            apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
             authDomain: "manchkin-live.firebaseapp.com",
             projectId: "manchkin-live",
             storageBucket: "manchkin-live.firebasestorage.app",
             messagingSenderId: "466890864294",
-            appId: "PASTE_YOUR_APP_ID_HERE"
+            appId: "1:466890864294:web:0ee9fddd21b62ff2c66667"
         };
-
-        const firebaseConfig = (typeof __firebase_config !== "undefined" && __firebase_config)
-            ? JSON.parse(__firebase_config)
-            : MANUAL_FIREBASE_CONFIG;
 
         const APP_ID = typeof __app_id !== "undefined" ? __app_id : "manchkin-live";
 
