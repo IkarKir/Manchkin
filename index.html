@@ -305,4 +305,167 @@
       </div>
       <div class="grid grid-cols-2 gap-2.5 pt-2">
         <button class="modal-close py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm">Скасувати</button>
-        <button id="btn-save-new-char" class="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-sla
+        <button id="btn-save-new-char" class="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">Зберегти</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CURSE -->
+  <div id="modal-curse" class="modal-backdrop hidden">
+    <div class="modal-card max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-black text-white flex items-center gap-2">
+          <iconify-icon icon="game-icons:skull-crossed-bones" class="text-fuchsia-400 text-xl"></iconify-icon>
+          <span id="curse-modal-title">Кого проклинаємо?</span>
+        </h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="curse-step-1" class="space-y-2 max-h-72 overflow-y-auto"></div>
+      <div id="curse-step-2" class="hidden space-y-2.5">
+        <button data-curse="sex" class="curse-choice-btn w-full p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-700 hover:border-fuchsia-500 flex items-center gap-3 text-left transition">
+          <iconify-icon icon="game-icons:transgender" class="text-2xl text-fuchsia-400 shrink-0"></iconify-icon>
+          <div><div class="font-bold text-white text-sm">Зміна статі</div><div class="text-xs text-slate-400">Змінює стать персонажа (наступний бій -5)</div></div>
+        </button>
+        <button data-curse="chicken" class="curse-choice-btn w-full p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-700 hover:border-amber-500 flex items-center gap-3 text-left transition">
+          <iconify-icon icon="game-icons:rooster" class="text-2xl text-amber-400 shrink-0"></iconify-icon>
+          <div><div class="font-bold text-white text-sm">Курка на голові</div><div class="text-xs text-slate-400">-1 до всіх кидків кубика</div></div>
+        </button>
+        <button data-curse="mirror" class="curse-choice-btn w-full p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-700 hover:border-sky-500 flex items-center gap-3 text-left transition">
+          <iconify-icon icon="game-icons:shattered-glass" class="text-2xl text-sky-400 shrink-0"></iconify-icon>
+          <div><div class="font-bold text-white text-sm">Зле дзеркало</div><div class="text-xs text-slate-400">У наступному бою без бонусів шмоток</div></div>
+        </button>
+        <button id="curse-back-btn" class="w-full py-2 text-xs font-bold text-slate-400 hover:text-white">← Назад до вибору жертви</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ONLINE LIST -->
+  <div id="modal-online" class="modal-backdrop hidden">
+    <div class="modal-card max-w-sm w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Зараз у кімнаті
+        </h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="online-users-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: QR -->
+  <div id="modal-qr" class="modal-backdrop hidden">
+    <div class="modal-card max-w-xs w-full p-5 text-center space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black text-white">Код кімнати</h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="qr-code-box" class="bg-white p-3 rounded-2xl inline-block mx-auto"></div>
+      <div id="qr-room-code-text" class="text-3xl font-black tracking-[0.25em] text-amber-400">----</div>
+      <button id="btn-copy-link" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-2">
+        <i data-lucide="copy" class="w-4 h-4"></i> Скопіювати посилання
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: RULES -->
+  <div id="modal-rules" class="modal-backdrop hidden">
+    <div class="modal-card max-w-md w-full max-h-[88vh] flex flex-col p-5 space-y-3">
+      <div class="flex items-center justify-between shrink-0">
+        <h2 class="text-lg font-black text-white flex items-center gap-2"><i data-lucide="book-open" class="w-5 h-5 text-sky-400"></i> Правила</h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#0b0f19] rounded-xl border border-slate-800 shrink-0">
+        <button id="tab-rules-turn" class="rules-tab active py-2 rounded-lg text-xs font-bold">Послідовність ходу</button>
+        <button id="tab-rules-gold" class="rules-tab py-2 rounded-lg text-xs font-bold">Золоті правила</button>
+      </div>
+      <div id="rules-content-turn" class="overflow-y-auto space-y-2.5 text-xs pr-1">
+        <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+          <div class="font-black text-amber-400 text-sm">1. Вибий двері</div>
+          <p class="text-slate-300 mt-0.5">Відкрий верхню карту Дверей долілиць для всіх.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30">
+            <div class="font-bold text-rose-400">Монстр</div>
+            <div class="text-[11px] text-slate-300 mt-1">Одразу бій! Перемога = рівень + скарби. Програш = змивка (5–6).</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/30">
+            <div class="font-bold text-purple-400">Прокляття</div>
+            <div class="text-[11px] text-slate-300 mt-1">Діє одразу на тебе, потім скидається.</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-sky-500/10 border border-sky-500/30">
+            <div class="font-bold text-sky-400">Інше</div>
+            <div class="text-[11px] text-slate-300 mt-1">Забираєш карту собі в руку.</div>
+          </div>
+        </div>
+        <div class="p-3 rounded-2xl bg-slate-900 border border-slate-700/80">
+          <div class="font-black text-white text-sm">2. Якщо монстра не було (вибери одне):</div>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <div class="p-2 rounded-xl bg-[#0b0f19] border border-slate-800">
+              <div class="font-bold text-rose-300">Шукати неприємності</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Зіграй монстра з руки і бийся з ним.</div>
+            </div>
+            <div class="p-2 rounded-xl bg-[#0b0f19] border border-slate-800">
+              <div class="font-bold text-emerald-300">Почистити нички</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Візьми 1 карту Дверей долілиць у руку.</div>
+            </div>
+          </div>
+        </div>
+        <div class="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30">
+          <div class="font-black text-indigo-300 text-sm">3. Щедрість</div>
+          <p class="text-slate-300 mt-0.5">На руці має лишитись не більше 5 карт (Дварф — 6). Зайві віддай гравцю з найменшим рівнем (або скинь, якщо це ти).</p>
+        </div>
+      </div>
+      <div id="rules-content-gold" class="hidden overflow-y-auto space-y-2 text-xs text-slate-300 pr-1">
+        <div class="p-3 rounded-xl bg-[#0b0f19] border border-slate-800"><strong class="text-amber-400">Перемога:</strong> 10-й (або 20-й) рівень можна отримати лише за вбивство монстра (або божественне втручання).</div>
+        <div class="p-3 rounded-xl bg-[#0b0f19] border border-slate-800"><strong class="text-sky-400">Торгівля:</strong> Можна продати шмоток на 1000 золотих за +1 рівень (крім переможного). Дрібнолюдник продає одну шмотку за подвійну ціну.</div>
+        <div class="p-3 rounded-xl bg-[#0b0f19] border border-slate-800"><strong class="text-emerald-400">Шмотки:</strong> Максимум 1 Велика шмотка (Дварф може носити скільки завгодно).</div>
+        <div class="p-3 rounded-xl bg-[#0b0f19] border border-slate-800"><strong class="text-rose-400">Смерть:</strong> Втрачаєш усі карти, але рівень, раса, клас і прокляття лишаються.</div>
+        <div class="p-3 rounded-xl bg-[#0b0f19] border border-slate-800"><strong class="text-purple-400">Суперечки:</strong> Якщо правила суперечать карті — завжди права карта.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTORY -->
+  <div id="modal-history" class="modal-backdrop hidden">
+    <div class="modal-card max-w-md w-full max-h-[80vh] flex flex-col p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-black text-white flex items-center gap-2"><i data-lucide="scroll-text" class="w-5 h-5 text-purple-400"></i> Хроніка партії</h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="history-list" class="overflow-y-auto space-y-2 text-xs pr-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: EXIT CONFIRMATION (Варіант В) -->
+  <div id="modal-exit" class="modal-backdrop hidden">
+    <div class="modal-card max-w-xs w-full p-5 text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+        <i data-lucide="door-open" class="w-6 h-6"></i>
+      </div>
+      <h2 class="text-xl font-black text-white">Вже зливаєшся?</h2>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btn-exit-confirm" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm transition">Так, пас</button>
+        <button class="modal-close py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">Ні, граю</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: THRONE IS EMPTY (HOST TAKEOVER) -->
+  <div id="overlay-throne" class="fixed inset-0 z-[90] bg-[#0b0f19]/95 backdrop-blur-md hidden flex items-center justify-center p-6">
+    <div class="max-w-sm w-full text-center space-y-6">
+      <div class="w-24 h-24 rounded-3xl bg-amber-500/15 border-2 border-amber-500/50 flex items-center justify-center mx-auto animate-bounce shadow-2xl shadow-amber-500/20">
+        <iconify-icon icon="game-icons:crown" class="text-6xl text-amber-400 icon-glow-amber"></iconify-icon>
+      </div>
+      <div class="space-y-2">
+        <h2 class="text-3xl font-black text-white tracking-tight">Трон порожній!</h2>
+        <p class="text-sm text-slate-300">Корона впала на підлогу. Хто перший схопить — той і головний!</p>
+      </div>
+      <button id="btn-grab-crown" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:brightness-110 active:scale-95 text-slate-950 font-black text-lg tracking-wide shadow-2xl shadow-amber-500/30 transition">
+        ХАПАЮ КОРОНУ!
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
