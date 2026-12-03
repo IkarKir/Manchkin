@@ -1,0 +1,525 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot,
+  runTransaction, deleteField
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
+  authDomain: "manchkin-live.firebaseapp.com",
+  projectId: "manchkin-live",
+  storageBucket: "manchkin-live.firebasestorage.app",
+  messagingSenderId: "466890864294",
+  appId: "1:466890864294:web:0ee9fddd21b62ff2c66667"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+// --- CONSTANTS ---
+const HOST_OFFLINE_TIMEOUT_MS = 90000; // 90 секунд
+const PRESENCE_INTERVAL_MS = 25000;
+
+const RACES = [
+  { id: "Людина", icon: "game-icons:person", color: "text-slate-300" },
+  { id: "Ельф", icon: "game-icons:elf-ear", color: "text-emerald-400" },
+  { id: "Дварф", icon: "game-icons:dwarf-helmet", color: "text-amber-400" },
+  { id: "Дрібнолюдник", icon: "game-icons:footsteps", color: "text-lime-400" },
+  { id: "Орк", icon: "game-icons:orc-head", color: "text-green-500", exp: 2 }
+];
+
+const CLASSES = [
+  { id: "Воїн", icon: "game-icons:crossed-swords", color: "text-rose-400" },
+  { id: "Чарівник", icon: "game-icons:wizard-staff", color: "text-sky-400" },
+  { id: "Злодій", icon: "game-icons:hooded-figure", color: "text-purple-400" },
+  { id: "Клірик", icon: "game-icons:holy-symbol", color: "text-amber-300" }
+];
+
+const AVATARS = [
+  "game-icons:wolf-head", "game-icons:rat", "game-icons:ghost", "game-icons:spectre",
+  "game-icons:vampire-dracula", "game-icons:viking-helmet", "game-icons:pirate-skull",
+  "game-icons:spell-book", "game-icons:treasure-map", "game-icons:castle",
+  "game-icons:beer-stein", "game-icons:campfire", "game-icons:crowned-skull",
+  "game-icons:crown", "game-icons:battle-axe", "game-icons:crystal-ball",
+  "game-icons:goblin-head", "game-icons:dragon-head", "game-icons:poison-bottle",
+  "game-icons:raven", "game-icons:grim-reaper", "game-icons:shield",
+  "game-icons:skull-crossed-bones", "game-icons:dagger-rose", "game-icons:chest",
+  "game-icons:dwarf-face", "game-icons:elf-helmet", "game-icons:orc-head",
+  "game-icons:wizard-face", "game-icons:knight-banner"
+];
+
+const COLORS = [
+  "#f59e0b", "#e11d48", "#10b981", "#6366f1", "#a855f7", "#14b8a6", "#f97316",
+  "#0ea5e9", "#ec4899", "#84cc16", "#ef4444", "#06b6d4", "#8b5cf6", "#eab308"
+];
+
+// --- CLIENT STATE ---
+let myClientId = localStorage.getItem("munchkin_client_id");
+if (!myClientId) {
+  myClientId = "u_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  localStorage.setItem("munchkin_client_id", myClientId);
+}
+
+let currentRoomCode = null;
+let roomData = null;
+let unsubRoom = null;
+let presenceTimer = null;
+let throneCheckTimer = null;
+let lastBoardStateHash = "";
+let editingCharId = null;
+let curseTargetId = null;
+let lastSeenDethronedAt = 0;
+
+let selectedWinLevel = 10;
+let newCharAvatar = AVATARS[0];
+let newCharColor = COLORS[0];
+let deferredPrompt = null;
+
+// --- HELPERS ---
+const $ = (id) => document.getElementById(id);
+
+function normalizeRace(r) {
+  if (r === "Гном") return "Дварф";
+  if (r === "Халфлінг" || r === "Напіврослик") return "Дрібнолюдник";
+  return r;
+}
+function normalizeClass(c) {
+  if (c === "Крадій" || c === "Вор") return "Злодій";
+  return c;
+}
+
+function showToast(msg, type = "info", duration = 3000) {
+  const colors = {
+    info: "bg-slate-800 border-slate-600 text-white",
+    success: "bg-emerald-900/95 border-emerald-500 text-emerald-100",
+    warn: "bg-amber-900/95 border-amber-500 text-amber-100",
+    danger: "bg-rose-900/95 border-rose-500 text-rose-100"
+  };
+  const el = document.createElement("div");
+  el.className = `toast-item px-4 py-3 rounded-2xl border text-sm font-bold shadow-2xl text-center ${colors[type] || colors.info}`;
+  el.textContent = msg;
+  $("toast-container").appendChild(el);
+  setTimeout(() => el.remove(), duration);
+}
+
+function genRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  let out = "";
+  for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function isHost() {
+  return roomData && roomData.hostId === myClientId;
+}
+
+function getOnlineClients() {
+  if (!roomData || !roomData.presence) return [];
+  const now = Date.now();
+  return Object.entries(roomData.presence)
+    .filter(([, ts]) => now - ts < HOST_OFFLINE_TIMEOUT_MS)
+    .map(([uid]) => uid);
+}
+
+function getClientDisplayName(uid) {
+  const chars = roomData?.characters || [];
+  const owned = chars.find((c) => c.ownerId === uid);
+  return owned ? owned.name : "Гість";
+}
+
+async function pushHistory(text) {
+  if (!currentRoomCode || !roomData) return;
+  const history = [...(roomData.history || [])];
+  const time = new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+  history.unshift({ time, text });
+  if (history.length > 50) history.length = 50;
+  await updateDoc(doc(db, "rooms", currentRoomCode), { history });
+}
+
+// --- PWA ---
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  $("btn-install-pwa").classList.remove("hidden");
+});
+$("btn-install-pwa").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  $("btn-install-pwa").classList.add("hidden");
+});
+
+// --- LOBBY LOGIC ---
+function initLobby() {
+  const lastCode = localStorage.getItem("munchkin_last_room");
+  if (lastCode) {
+    $("return-room-code").textContent = lastCode;
+    $("btn-return-room").classList.remove("hidden");
+  }
+  const urlCode = new URLSearchParams(location.search).get("room");
+  if (urlCode && urlCode.length === 4) {
+    joinRoom(urlCode.toUpperCase());
+  }
+  lucide.createIcons();
+}
+
+$("win-10-btn").addEventListener("click", () => {
+  selectedWinLevel = 10;
+  $("win-10-btn").classList.add("active");
+  $("win-20-btn").classList.remove("active");
+});
+$("win-20-btn").addEventListener("click", () => {
+  selectedWinLevel = 20;
+  $("win-20-btn").classList.add("active");
+  $("win-10-btn").classList.remove("active");
+});
+
+$("btn-create-room").addEventListener("click", async () => {
+  const name = $("host-char-name").value.trim() || "Хост";
+  const code = genRoomCode();
+  const exp2 = $("exp-2-check").checked;
+
+  const firstChar = {
+    id: "c_" + Date.now(),
+    name,
+    ownerId: myClientId,
+    level: 1,
+    gear: 0,
+    sex: "m",
+    races: ["Людина"],
+    halfBreed: false,
+    classes: [],
+    superMunchkin: false,
+    curses: { chicken: false, mirror: false },
+    avatar: AVATARS[0],
+    color: COLORS[0]
+  };
+
+  await setDoc(doc(db, "rooms", code), {
+    code,
+    originalHostId: myClientId,
+    hostId: myClientId,
+    hostLeftVoluntarily: false,
+    winLevel: selectedWinLevel,
+    expansions: { exp2 },
+    characters: [firstChar],
+    history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
+    presence: { [myClientId]: Date.now() }
+  });
+
+  enterRoom(code);
+});
+
+$("btn-join-room").addEventListener("click", () => {
+  const code = $("join-code-input").value.trim().toUpperCase();
+  if (code.length !== 4) return showToast("Введи 4-літерний код кімнати", "warn");
+  joinRoom(code);
+});
+
+$("btn-return-room").addEventListener("click", () => {
+  const code = localStorage.getItem("munchkin_last_room");
+  if (code) joinRoom(code);
+});
+
+async function joinRoom(code) {
+  const snap = await getDoc(doc(db, "rooms", code));
+  if (!snap.exists()) return showToast(`Кімнату ${code} не знайдено`, "danger");
+  enterRoom(code);
+}
+
+// --- ENTER / EXIT ROOM ---
+function enterRoom(code) {
+  currentRoomCode = code;
+  localStorage.setItem("munchkin_last_room", code);
+  $("lobby-view").classList.add("hidden");
+  $("game-view").classList.remove("hidden");
+  $("header-room-code").textContent = code;
+  lastBoardStateHash = "";
+
+  sendPresence();
+  presenceTimer = setInterval(sendPresence, PRESENCE_INTERVAL_MS);
+  throneCheckTimer = setInterval(checkThroneStatus, 3000);
+
+  unsubRoom = onSnapshot(doc(db, "rooms", code), (snap) => {
+    if (!snap.exists()) return;
+    roomData = snap.data();
+    handleRoomUpdate();
+  });
+
+  lucide.createIcons({ root: $("game-view") });
+}
+
+async function sendPresence() {
+  if (!currentRoomCode) return;
+  try {
+    await updateDoc(doc(db, "rooms", currentRoomCode), {
+      [`presence.${myClientId}`]: Date.now()
+    });
+  } catch (_) {}
+}
+
+async function leaveRoomVoluntarily() {
+  if (!currentRoomCode) return;
+  const code = currentRoomCode;
+  const wasHost = isHost();
+
+  clearInterval(presenceTimer);
+  clearInterval(throneCheckTimer);
+  if (unsubRoom) unsubRoom();
+  unsubRoom = null;
+
+  try {
+    const updates = { [`presence.${myClientId}`]: deleteField() };
+    if (wasHost) {
+      updates.hostLeftVoluntarily = true;
+      updates.hostId = null;
+    }
+    await updateDoc(doc(db, "rooms", code), updates);
+  } catch (_) {}
+
+  currentRoomCode = null;
+  roomData = null;
+  $("game-view").classList.add("hidden");
+  $("overlay-throne").classList.add("hidden");
+  $("modal-exit").classList.add("hidden");
+  $("lobby-view").classList.remove("hidden");
+  $("return-room-code").textContent = code;
+  $("btn-return-room").classList.remove("hidden");
+}
+
+// --- HOST AUTO-RETURN & THRONE TAKEOVER ---
+async function checkHostAutoReturn() {
+  if (!roomData || !currentRoomCode) return;
+  // Якщо повернувся законний оригінальний хост
+  if (roomData.originalHostId === myClientId && (roomData.hostId !== myClientId || roomData.hostLeftVoluntarily)) {
+    const usurperId = roomData.hostId && roomData.hostId !== myClientId ? roomData.hostId : null;
+    const updates = {
+      hostId: myClientId,
+      hostLeftVoluntarily: false,
+      [`presence.${myClientId}`]: Date.now()
+    };
+    if (usurperId) {
+      updates.dethronedClientId = usurperId;
+      updates.dethronedAt = Date.now();
+    }
+    await updateDoc(doc(db, "rooms", currentRoomCode), updates);
+    showToast("Корону повернуто законному правителю!", "success");
+  }
+}
+
+function checkDethronedNotice() {
+  if (!roomData) return;
+  if (
+    roomData.dethronedClientId === myClientId &&
+    roomData.dethronedAt &&
+    roomData.dethronedAt !== lastSeenDethronedAt &&
+    Date.now() - roomData.dethronedAt < 15000
+  ) {
+    lastSeenDethronedAt = roomData.dethronedAt;
+    showToast("Вас повалено законним правителем!", "danger", 4500);
+  }
+}
+
+function checkThroneStatus() {
+  if (!roomData || !currentRoomCode) return;
+  if (roomData.hostId === myClientId || roomData.originalHostId === myClientId) {
+    $("overlay-throne").classList.add("hidden");
+    return;
+  }
+
+  const hostId = roomData.hostId;
+  const hostLastSeen = hostId && roomData.presence ? roomData.presence[hostId] : 0;
+  const hostOffline = !hostId || roomData.hostLeftVoluntarily || (Date.now() - hostLastSeen > HOST_OFFLINE_TIMEOUT_MS);
+
+  if (hostOffline) {
+    $("overlay-throne").classList.remove("hidden");
+  } else {
+    $("overlay-throne").classList.add("hidden");
+  }
+}
+
+$("btn-grab-crown").addEventListener("click", async () => {
+  if (!currentRoomCode) return;
+  const ref = doc(db, "rooms", currentRoomCode);
+  try {
+    const won = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return false;
+      const d = snap.data();
+      const hId = d.hostId;
+      const hSeen = hId && d.presence ? d.presence[hId] : 0;
+      const canGrab = !hId || d.hostLeftVoluntarily || (Date.now() - hSeen > HOST_OFFLINE_TIMEOUT_MS);
+      if (!canGrab) return false;
+      tx.update(ref, {
+        hostId: myClientId,
+        hostLeftVoluntarily: false,
+        [`presence.${myClientId}`]: Date.now()
+      });
+      return true;
+    });
+    $("overlay-throne").classList.add("hidden");
+    if (won) {
+      showToast("Корона твоя! Тепер ти Хост.", "success");
+      pushHistory(`${getClientDisplayName(myClientId)} захопив трон Хоста!`);
+    } else {
+      showToast("Хтось виявився спритнішим!", "warn");
+    }
+  } catch (_) {}
+});
+
+// --- ROOM UPDATE & RENDER (ZERO FLICKER) ---
+function handleRoomUpdate() {
+  checkHostAutoReturn();
+  checkDethronedNotice();
+  checkThroneStatus();
+
+  const online = getOnlineClients();
+  $("online-count").textContent = online.length;
+  $("win-target-badge").textContent = `До ${roomData.winLevel || 10} рівня`;
+
+  if (isHost()) {
+    $("host-badge").classList.remove("hidden");
+    $("btn-reset-game").classList.remove("hidden");
+  } else {
+    $("host-badge").classList.add("hidden");
+    $("btn-reset-game").classList.add("hidden");
+  }
+
+  // Перемальовуємо табло ТІЛЬКИ якщо змінилися персонажі, winLevel або hostId (ігноруємо presence та history!)
+  const boardHash = JSON.stringify({
+    chars: roomData.characters,
+    winLevel: roomData.winLevel,
+    hostId: roomData.hostId
+  });
+
+  if (boardHash !== lastBoardStateHash) {
+    lastBoardStateHash = boardHash;
+    renderBoard();
+    if (editingCharId && !$("modal-editor").classList.contains("hidden")) {
+      renderEditor();
+    }
+  }
+}
+
+function renderBoard() {
+  const container = $("board-list");
+  const chars = [...(roomData.characters || [])].sort((a, b) => (b.level + b.gear) - (a.level + a.gear));
+  const winLvl = roomData.winLevel || 10;
+
+  container.innerHTML = chars.map((c, idx) => {
+    const power = c.level + c.gear;
+    const isMine = c.ownerId === myClientId;
+    const canEdit = isMine || isHost();
+    const races = (c.races || ["Людина"]).map(normalizeRace).join(" / ");
+    const classes = (c.classes || []).length ? c.classes.map(normalizeClass).join(" / ") : "Без класу";
+    const sexIcon = c.sex === "f" ? "♀" : "♂";
+    const sexColor = c.sex === "f" ? "text-pink-400" : "text-sky-400";
+
+    const curseBadges = [];
+    if (c.curses?.chicken) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:rooster"></iconify-icon>Курка</span>`);
+    if (c.curses?.mirror) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:shattered-glass"></iconify-icon>Дзеркало</span>`);
+
+    return `
+      <div data-char-id="${c.id}" class="char-card relative overflow-hidden rounded-2xl bg-[#111827] border border-slate-800/90 p-3.5 transition ${canEdit ? "cursor-pointer hover:border-slate-600 active:scale-[0.99]" : ""}" style="border-left: 4px solid ${c.color || "#f59e0b"}">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative w-12 h-12 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-center shrink-0">
+              <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>
+              <span class="absolute -top-1.5 -left-1.5 px-1.5 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] font-black text-slate-300">#${idx + 1}</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-black text-white text-base truncate">${c.name}</span>
+                <span class="${sexColor} font-bold text-sm">${sexIcon}</span>
+                ${isMine ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">ТИ</span>` : ""}
+              </div>
+              <div class="text-xs text-slate-400 truncate mt-0.5">${races} • ${classes}</div>
+              ${curseBadges.length ? `<div class="flex gap-1.5 mt-1.5">${curseBadges.join("")}</div>` : ""}
+            </div>
+          </div>
+
+          <div class="shrink-0 bg-[#0b0f19] border border-slate-800 rounded-2xl px-3.5 py-2 text-center min-w-[68px]">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-slate-500">Сила</div>
+            <div class="text-2xl font-black text-amber-400 leading-tight">${power}</div>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-3 text-slate-400">
+            <span>Рівень: <strong class="text-white">${c.level}/${winLvl}</strong></span>
+            <span>Шмотки: <strong class="text-white">${c.gear}</strong></span>
+          </div>
+          ${!c.ownerId ? `
+            <button data-claim-id="${c.id}" class="btn-claim px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs">Це я</button>
+          ` : canEdit ? `
+            <span class="text-amber-400 font-bold flex items-center gap-1"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Редагувати</span>
+          ` : `<span class="text-slate-600 flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i></span>`}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  lucide.createIcons({ root: container });
+
+  container.querySelectorAll(".btn-claim").forEach((btn) => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const cid = btn.dataset.claimId;
+      const chars = roomData.characters.map((c) => c.id === cid ? { ...c, ownerId: myClientId } : c);
+      await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars });
+      showToast("Персонажа прив'язано до тебе!", "success");
+    });
+  });
+
+  container.querySelectorAll(".char-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const cid = card.dataset.charId;
+      const c = roomData.characters.find((x) => x.id === cid);
+      if (!c) return;
+      if (c.ownerId !== myClientId && !isHost()) return;
+      editingCharId = cid;
+      renderEditor();
+      $("modal-editor").classList.remove("hidden");
+    });
+  });
+}
+
+// --- CHARACTER EDITOR ---
+function renderEditor() {
+  const c = (roomData.characters || []).find((x) => x.id === editingCharId);
+  if (!c) return $("modal-editor").classList.add("hidden");
+
+  $("ed-title").textContent = c.name;
+  $("ed-total-power").textContent = c.level + c.gear;
+  $("ed-lvl-val").textContent = c.level;
+  $("ed-gear-val").textContent = c.gear;
+  $("ed-name-input").value = c.name;
+  $("ed-avatar-preview").innerHTML = `<iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>`;
+
+  // Sex
+  $("ed-sex-m").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex !== "f" ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
+  $("ed-sex-f").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex === "f" ? "bg-pink-500/20 border-pink-500 text-pink-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
+
+  // Races
+  $("ed-halfbreed").checked = !!c.halfBreed;
+  const activeRaces = (c.races || ["Людина"]).map(normalizeRace);
+  const availRaces = RACES.filter((r) => !r.exp || roomData.expansions?.exp2);
+  $("ed-races-grid").innerHTML = availRaces.map((r) => `
+    <button data-race="${r.id}" class="chip-btn ${activeRaces.includes(r.id) ? "active" : ""}">
+      <iconify-icon icon="${r.icon}" class="text-base ${r.color}"></iconify-icon> ${r.id}
+    </button>
+  `).join("");
+  $("ed-races-grid").querySelectorAll(".chip-btn").forEach((b) => {
+    b.addEventListener("click", () => toggleRace(b.dataset.race));
+  });
+
+  // Classes
+  $("ed-supermunchkin").checked = !!c.superMunchkin;
+  const activeClasses = (c.classes || []).map(normalizeClass);
+  $("ed-classes-grid").innerHTML = CLASSES.map((cl) => `
+    <button data-class="${cl.id}" class="chip-btn ${activeClasses.includes(cl.id) ? "active" : ""}">
+      <iconify-icon icon="
