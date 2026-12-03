@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Манчкін Трекер v5.0</title>
+    <title>Манчкін Трекер v5.0.3</title>
 
     <!-- PWA & Favicon Meta Tags -->
     <link rel="manifest" href="./manifest.json">
@@ -16,7 +16,9 @@
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Iconify Web Component (Lucide + Game-Icons) -->
+    <!-- Lucide Icons (Minimalist UI) -->
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+    <!-- Iconify Web Component (Game-Icons RPG Pack) -->
     <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
     <!-- QRCode.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -32,7 +34,7 @@
             background-color: #0b0f19;
             background-image:
                 radial-gradient(circle at 12% 0%, rgba(245, 158, 11, 0.08), transparent 42%),
-                radial-gradient(circle at 88% 100%, rgba(168, 85, 247, 0.10), transparent 45%);
+                radial-gradient(circle at 88% 100%, rgba(168, 85, 247, 0.11), transparent 46%);
             color: #f1f5f9;
             -webkit-tap-highlight-color: transparent;
             touch-action: manipulation;
@@ -48,17 +50,17 @@
 
         .rpg-card {
             background-color: #131a2a;
-            border-color: rgba(148, 163, 184, 0.14);
+            border-color: rgba(148, 163, 184, 0.15);
         }
 
         .rpg-surface {
-            background-color: #0d121f;
-            border-color: rgba(148, 163, 184, 0.12);
+            background-color: #0d1322;
+            border-color: rgba(148, 163, 184, 0.13);
         }
 
         @keyframes winnerGlow {
-            0%, 100% { box-shadow: 0 0 18px rgba(245, 158, 11, 0.30); }
-            50% { box-shadow: 0 0 34px rgba(245, 158, 11, 0.65); }
+            0%, 100% { box-shadow: 0 0 18px rgba(245, 158, 11, 0.28); }
+            50% { box-shadow: 0 0 34px rgba(245, 158, 11, 0.62); }
         }
 
         .winner-card {
@@ -125,12 +127,12 @@
 
         <div id="loading-error-box" class="hidden w-full max-w-md rpg-card border border-red-500/50 rounded-3xl p-5 text-center mt-2 shadow-2xl">
             <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400">
-                <iconify-icon icon="lucide:alert-triangle" width="26" height="26"></iconify-icon>
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
             </div>
             <h2 id="loading-error-title" class="text-red-400 font-black text-lg mb-2">Помилка підключення</h2>
             <pre id="loading-error-details" class="text-left text-xs text-red-300 bg-red-950/40 border border-red-500/30 rounded-2xl p-3 mb-4 whitespace-pre-wrap break-words font-mono"></pre>
             <button type="button" onclick="window.location.reload()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3 rounded-xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
-                <iconify-icon icon="lucide:rotate-ccw" width="18" height="18"></iconify-icon>
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                 <span>Спробувати ще раз</span>
             </button>
         </div>
@@ -141,20 +143,26 @@
     <!-- ========================================== -->
     <main id="lobby-screen" class="hidden flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
         <div class="w-full max-w-md rpg-card border rounded-3xl p-5 sm:p-7 shadow-2xl">
-            <!-- Header -->
-            <div class="flex items-center gap-3 mb-5">
-                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
-                    <iconify-icon icon="game-icons:helmet" width="28" height="28"></iconify-icon>
+            <!-- Header with Custom Icon + Viking Helmet Fallback -->
+            <div class="flex items-center justify-between gap-3 mb-5">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 overflow-hidden flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.2)]">
+                        <img src="./icon-512.png" alt="Манчкін" class="w-full h-full object-cover rounded-xl" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div style="display:none" class="w-full h-full items-center justify-center">
+                            <iconify-icon icon="game-icons:viking-helmet" class="text-3xl text-amber-400"></iconify-icon>
+                        </div>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-2xl font-black tracking-tight leading-none text-slate-100">Манчкін Трекер</h1>
+                        <p class="text-slate-400 text-xs font-medium mt-1">Онлайн-табло для компанії</p>
+                    </div>
                 </div>
-                <div>
-                    <h1 class="text-2xl font-black tracking-tight leading-none text-slate-100">Манчкін Трекер</h1>
-                    <p class="text-slate-400 text-xs font-medium mt-1">Єдине живе табло • v5.0</p>
-                </div>
+                <span class="rpg-surface border border-amber-500/30 text-amber-400 text-[11px] font-black px-2.5 py-1 rounded-full shrink-0">v5.0.3</span>
             </div>
 
             <!-- PWA Install Button -->
             <button id="pwa-install-btn" type="button" class="hidden w-full mb-4 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/40 text-indigo-300 font-extrabold py-2.5 px-4 rounded-2xl text-sm transition active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2">
-                <iconify-icon icon="lucide:download" width="18" height="18"></iconify-icon>
+                <i data-lucide="download" class="w-4 h-4"></i>
                 <span>Встановити додаток</span>
             </button>
 
@@ -176,11 +184,11 @@
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">Переможний рівень</label>
                 <div class="grid grid-cols-2 gap-2 p-1 rpg-surface border rounded-2xl">
                     <button id="win-level-10-btn" type="button" class="py-2 rounded-xl text-xs font-extrabold transition cursor-pointer bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5">
-                        <iconify-icon icon="lucide:crown" width="15" height="15"></iconify-icon>
+                        <i data-lucide="crown" class="w-3.5 h-3.5"></i>
                         <span>Класика (10)</span>
                     </button>
                     <button id="win-level-20-btn" type="button" class="py-2 rounded-xl text-xs font-extrabold transition cursor-pointer text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5">
-                        <iconify-icon icon="lucide:swords" width="15" height="15"></iconify-icon>
+                        <i data-lucide="swords" class="w-3.5 h-3.5"></i>
                         <span>Епічний (20)</span>
                     </button>
                 </div>
@@ -189,7 +197,7 @@
             <!-- Expansions Selector -->
             <div class="mb-5 rpg-surface border rounded-2xl p-3.5">
                 <div class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5 flex items-center gap-1.5">
-                    <iconify-icon icon="lucide:sparkles" width="15" height="15"></iconify-icon>
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
                     <span>Доповнення на столі</span>
                 </div>
                 <div class="space-y-2.5">
@@ -198,7 +206,7 @@
                             <input type="checkbox" checked disabled class="w-4 h-4 accent-amber-500 rounded cursor-not-allowed">
                             <span class="font-bold">База (Класичний Манчкін)</span>
                         </span>
-                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">Обов'язково</span>
+                        <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 shrink-0">Обов'язково</span>
                     </label>
 
                     <label class="flex items-start justify-between gap-2 text-sm text-slate-200 cursor-pointer">
@@ -218,7 +226,7 @@
                     <label class="flex items-center justify-between gap-2 text-sm text-slate-500 cursor-not-allowed opacity-60">
                         <span class="flex items-center gap-2.5">
                             <input type="checkbox" disabled class="w-4 h-4 rounded cursor-not-allowed">
-                            <span class="font-semibold">Манчкін 3: Кліричні огріхи</span>
+                            <span class="font-semibold">Манчкін 3</span>
                         </span>
                         <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-300 shrink-0">В розробці</span>
                     </label>
@@ -230,7 +238,7 @@
 
             <!-- Create Room Button -->
             <button id="create-room-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-2xl text-base transition active:scale-[0.98] cursor-pointer mb-4 shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2">
-                <iconify-icon icon="lucide:plus" width="20" height="20"></iconify-icon>
+                <i data-lucide="plus" class="w-5 h-5"></i>
                 <span>Створити кімнату</span>
             </button>
 
@@ -248,19 +256,13 @@
                     maxlength="4"
                     placeholder="КОД"
                     autocomplete="off"
-                    class="flex-1 rpg-surface border focus:border-amber-500 rounded-2xl px-4 py-3 text-center font-mono font-black text-lg tracking-widest uppercase text-amber-400 placeholder-slate-600 outline-none transition"
+                    class="flex-1 min-w-0 rpg-surface border focus:border-amber-500 rounded-2xl px-4 py-3 text-center font-mono font-black text-lg tracking-widest uppercase text-amber-400 placeholder-slate-600 outline-none transition"
                 >
-                <button id="join-room-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-extrabold px-5 py-3 rounded-2xl transition active:scale-95 cursor-pointer">
+                <button id="join-room-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-extrabold px-5 py-3 rounded-2xl transition active:scale-95 cursor-pointer shrink-0">
                     Увійти
                 </button>
             </div>
         </div>
-
-        <footer class="mt-6 text-center">
-            <span class="inline-block rpg-card border px-3.5 py-1 rounded-full text-[11px] font-bold text-slate-500">
-                Манчкін Трекер v5.0
-            </span>
-        </footer>
     </main>
 
     <!-- ========================================== -->
@@ -268,56 +270,59 @@
     <!-- ========================================== -->
     <div id="room-screen" class="hidden flex-1 flex flex-col pb-24">
         <!-- Sticky Top Header -->
-        <header class="sticky top-0 z-30 bg-[#0b0f19]/92 border-b border-slate-800/80 backdrop-blur-md">
-            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <!-- Left: Room Code (QR), Online Pill, Host & Expansions -->
-                <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <button id="open-qr-btn" type="button" title="Відкрити QR-код та посилання" class="rpg-card hover:border-amber-500/60 border px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <span class="text-xs text-slate-400 font-bold hidden sm:inline">Кімната</span>
-                        <span id="display-room-code" class="font-mono font-black text-sm sm:text-base tracking-widest text-amber-400">----</span>
-                        <iconify-icon icon="lucide:qr-code" width="16" height="16" class="text-slate-300"></iconify-icon>
-                    </button>
+        <header id="room-header" class="sticky top-0 z-30 bg-[#0b0f19]/95 border-b border-slate-800/80 backdrop-blur-md">
+            <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <!-- Left: Room Code (QR), Online Pill, Host Badge, Win Level Pill -->
+                <div class="flex items-center justify-between sm:justify-start gap-1.5 sm:gap-2 flex-wrap">
+                    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        <button id="open-qr-btn" type="button" title="Відкрити QR-код та посилання" class="rpg-card hover:border-amber-500/60 border px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                            <span id="display-room-code" class="font-mono font-black text-sm sm:text-base tracking-widest text-amber-400">----</span>
+                            <i data-lucide="qr-code" class="w-4 h-4 text-slate-300"></i>
+                        </button>
 
-                    <button id="open-online-btn" type="button" title="Хто зараз онлайн" class="rpg-card hover:border-emerald-500/50 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <span class="relative flex h-2.5 w-2.5">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        <button id="open-online-btn" type="button" title="Хто зараз онлайн" class="rpg-card hover:border-emerald-500/50 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                            <span class="relative flex h-2.5 w-2.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                            </span>
+                            <span id="online-count" class="tabular-nums text-slate-100">1</span>
+                        </button>
+
+                        <span id="host-badge" class="hidden bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black px-2.5 py-1 rounded-xl inline-flex items-center gap-1">
+                            <i data-lucide="crown" class="w-3.5 h-3.5"></i>
+                            <span>Хост</span>
                         </span>
-                        <span id="online-count" class="tabular-nums text-slate-100">1</span>
-                    </button>
+                    </div>
 
-                    <span id="host-badge" class="hidden bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-black px-2.5 py-1 rounded-xl inline-flex items-center gap-1">
-                        <iconify-icon icon="lucide:crown" width="13" height="13"></iconify-icon>
-                        <span>Хост</span>
+                    <span id="win-level-badge" class="text-[11px] font-extrabold text-amber-400/95 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full shrink-0">
+                        До 10 рівня
                     </span>
-
-                    <div id="dlc-badges" class="hidden md:flex items-center gap-1 flex-wrap"></div>
                 </div>
 
-                <!-- Right: All Room Controls -->
+                <!-- Right: Compact Action Icons Row -->
                 <div class="flex items-center gap-1.5 sm:gap-2">
-                    <button id="add-player-btn" type="button" title="Додати персонажа" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-2.5 sm:px-3 py-1.5 rounded-xl text-xs sm:text-sm flex items-center gap-1 transition active:scale-95 cursor-pointer">
-                        <iconify-icon icon="lucide:plus" width="16" height="16"></iconify-icon>
+                    <button id="add-player-btn" type="button" title="Додати персонажа" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs sm:text-sm flex items-center gap-1 transition active:scale-95 cursor-pointer">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
                         <span class="hidden sm:inline">Персонаж</span>
                     </button>
 
                     <button id="new-game-btn" type="button" title="Нова гра (тільки Хост)" class="hidden rpg-card hover:border-amber-500/50 border text-amber-400 font-bold px-2.5 py-1.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <iconify-icon icon="lucide:rotate-ccw" width="15" height="15"></iconify-icon>
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                         <span class="hidden lg:inline">Нова гра</span>
                     </button>
 
-                    <button id="open-rules-btn" type="button" title="Пам'ятка манчкіна" class="rpg-card hover:border-slate-600 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <iconify-icon icon="lucide:book-open" width="16" height="16" class="text-sky-400"></iconify-icon>
+                    <button id="open-rules-btn" type="button" title="Правила" class="rpg-card hover:border-slate-600 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+                        <i data-lucide="book-open" class="w-4 h-4 text-sky-400"></i>
                         <span class="hidden md:inline">Правила</span>
                     </button>
 
                     <button id="open-log-btn" type="button" title="Хроніка ганьби" class="rpg-card hover:border-slate-600 border px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-200 flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <iconify-icon icon="lucide:scroll-text" width="16" height="16" class="text-purple-400"></iconify-icon>
+                        <i data-lucide="scroll-text" class="w-4 h-4 text-purple-400"></i>
                         <span class="hidden md:inline">Хроніка</span>
                     </button>
 
                     <button id="leave-room-btn" type="button" title="Вийти з кімнати" class="rpg-card hover:bg-red-950/60 hover:border-red-500/40 hover:text-red-400 border px-2.5 py-1.5 rounded-xl text-slate-400 flex items-center justify-center transition active:scale-95 cursor-pointer">
-                        <iconify-icon icon="lucide:log-out" width="16" height="16"></iconify-icon>
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
@@ -325,36 +330,26 @@
 
         <!-- Unified Live Board -->
         <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5">
-            <div class="flex items-center justify-between gap-2 mb-3">
-                <p class="text-xs text-slate-400 font-medium flex items-center gap-1.5">
-                    <iconify-icon icon="lucide:hand" width="14" height="14" class="text-amber-400"></iconify-icon>
-                    <span>Натисни на свого персонажа, щоб змінити рівень, шмотки чи расу</span>
-                </p>
-                <span id="win-level-badge" class="text-[11px] font-extrabold text-amber-400/90 bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 rounded-full shrink-0">
-                    До 10 рівня
-                </span>
-            </div>
-
             <div id="board-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
 
             <!-- Empty State -->
             <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-16 px-4">
                 <div class="w-16 h-16 rounded-3xl rpg-card border flex items-center justify-center text-amber-400 mb-3">
-                    <iconify-icon icon="game-icons:dice-six-faces-six" width="36" height="36"></iconify-icon>
+                    <iconify-icon icon="game-icons:crossed-swords" width="34" height="34"></iconify-icon>
                 </div>
                 <h2 class="text-xl font-black mb-1">На табло поки порожньо</h2>
                 <p class="text-slate-400 text-sm mb-5">Додай першого персонажа, щоб почати партію</p>
                 <button id="empty-add-player-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-6 py-3 rounded-2xl transition active:scale-95 cursor-pointer flex items-center gap-2">
-                    <iconify-icon icon="lucide:plus" width="18" height="18"></iconify-icon>
+                    <i data-lucide="plus" class="w-5 h-5"></i>
                     <span>Додати персонажа</span>
                 </button>
             </div>
         </main>
 
-        <!-- Fixed Bottom Action Bar ("Проклясти") -->
-        <div class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/95 to-transparent pt-4 pb-3 px-4 pointer-events-none">
+        <!-- Fixed Bottom Action Bar (Single Prominent Button: «Проклясти») -->
+        <div class="fixed bottom-0 left-0 right-0 z-30 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/95 to-transparent pt-4 pb-3.5 px-4 pointer-events-none">
             <div class="max-w-md mx-auto pointer-events-auto">
-                <button id="open-curse-flow-btn" type="button" class="w-full bg-gradient-to-r from-purple-600 via-fuchsia-600 to-rose-600 hover:from-purple-500 hover:via-fuchsia-500 hover:to-rose-500 text-white font-black py-3.5 px-6 rounded-2xl text-base shadow-[0_0_28px_rgba(192,38,211,0.4)] border border-fuchsia-400/40 transition active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2.5">
+                <button id="open-curse-flow-btn" type="button" class="w-full bg-gradient-to-r from-purple-600 via-violet-600 to-fuchsia-600 hover:from-purple-500 hover:via-violet-500 hover:to-fuchsia-500 text-white font-black py-3.5 px-6 rounded-2xl text-base shadow-[0_0_28px_rgba(168,85,247,0.45)] border border-fuchsia-400/40 transition active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2.5">
                     <iconify-icon icon="game-icons:skull-crossed-bones" width="22" height="22"></iconify-icon>
                     <span>Проклясти</span>
                 </button>
@@ -363,7 +358,7 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- MODAL: SINGLE CHARACTER EDITOR             -->
+    <!-- MODAL: SINGLE-CHARACTER EDITOR             -->
     <!-- ========================================== -->
     <div id="editor-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
         <div class="w-full max-w-lg rpg-card border rounded-3xl p-4 sm:p-6 max-h-[92vh] overflow-y-auto shadow-2xl">
@@ -380,21 +375,21 @@
                     </div>
                 </div>
                 <button id="close-editor-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer shrink-0">
-                    <iconify-icon icon="lucide:x" width="18" height="18"></iconify-icon>
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
-            <!-- Level & Gear Quick Controls -->
+            <!-- Level & Gear Steppers -->
             <div class="grid grid-cols-2 gap-2.5 mb-4">
                 <div class="rpg-surface border rounded-2xl p-2.5 text-center">
                     <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Рівень</div>
                     <div class="flex items-center justify-between gap-1">
                         <button id="ed-lvl-minus" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-10 h-10 rounded-xl flex items-center justify-center active:scale-95 disabled:opacity-30 cursor-pointer">
-                            <iconify-icon icon="lucide:minus" width="18" height="18"></iconify-icon>
+                            <i data-lucide="minus" class="w-4 h-4"></i>
                         </button>
                         <span id="ed-lvl-val" class="text-2xl font-black tabular-nums text-slate-100">1</span>
                         <button id="ed-lvl-plus" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 w-10 h-10 rounded-xl flex items-center justify-center active:scale-95 disabled:opacity-30 cursor-pointer">
-                            <iconify-icon icon="lucide:plus" width="18" height="18"></iconify-icon>
+                            <i data-lucide="plus" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>
@@ -403,23 +398,23 @@
                     <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Шмотки</div>
                     <div class="flex items-center justify-between gap-1">
                         <button id="ed-gear-minus" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-10 h-10 rounded-xl flex items-center justify-center active:scale-95 cursor-pointer">
-                            <iconify-icon icon="lucide:minus" width="18" height="18"></iconify-icon>
+                            <i data-lucide="minus" class="w-4 h-4"></i>
                         </button>
                         <span id="ed-gear-val" class="text-2xl font-black tabular-nums text-slate-100">0</span>
                         <button id="ed-gear-plus" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-10 h-10 rounded-xl flex items-center justify-center active:scale-95 cursor-pointer">
-                            <iconify-icon icon="lucide:plus" width="18" height="18"></iconify-icon>
+                            <i data-lucide="plus" class="w-4 h-4"></i>
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Gender & Active Curses -->
-            <div class="rpg-surface border rounded-2xl p-3 mb-4">
-                <div class="flex items-center justify-between gap-2 mb-2">
+            <!-- Gender & Active Curses (Strictly 3 Curses) -->
+            <div class="rpg-surface border rounded-2xl p-3.5 mb-4">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
                     <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Стать та Прокляття</span>
                     <button id="ed-gender-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition active:scale-95"></button>
                 </div>
-                <div id="ed-curses-list" class="flex flex-wrap gap-1.5"></div>
+                <div id="ed-curses-toggles" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
             </div>
 
             <!-- Race & Class Selectors -->
@@ -447,21 +442,21 @@
                 </div>
             </div>
 
-            <!-- Collapsible Profile Edit -->
+            <!-- Collapsible Profile Edit (Fixed Name Input + OK Button Row) -->
             <details class="rpg-surface border rounded-2xl p-3.5 mb-4 group">
                 <summary class="text-xs font-bold uppercase tracking-wider text-slate-300 cursor-pointer flex items-center justify-between select-none list-none">
                     <span class="flex items-center gap-1.5">
-                        <iconify-icon icon="lucide:palette" width="15" height="15" class="text-amber-400"></iconify-icon>
+                        <i data-lucide="palette" class="w-4 h-4 text-amber-400"></i>
                         <span>Профіль (Ім'я, Аватарка, Колір)</span>
                     </span>
-                    <iconify-icon icon="lucide:chevron-down" width="16" height="16" class="text-slate-400 transition group-open:rotate-180"></iconify-icon>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition group-open:rotate-180"></i>
                 </summary>
                 <div class="mt-3 space-y-3">
-                    <div class="flex gap-2">
-                        <input id="ed-name-input" type="text" maxlength="20" class="flex-1 bg-[#131a2a] border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 outline-none">
-                        <button id="ed-save-name-btn" type="button" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3.5 py-2 rounded-xl text-xs cursor-pointer">ОК</button>
+                    <div class="flex items-center gap-2 w-full">
+                        <input id="ed-name-input" type="text" maxlength="20" class="min-w-0 flex-1 bg-[#131a2a] border border-slate-700 focus:border-amber-500 rounded-xl px-3 py-2 text-sm font-semibold text-slate-100 outline-none">
+                        <button id="ed-save-name-btn" type="button" class="shrink-0 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs cursor-pointer transition active:scale-95">OK</button>
                     </div>
-                    <div id="ed-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-32 overflow-y-auto p-1.5 bg-[#131a2a] border border-slate-800 rounded-xl"></div>
+                    <div id="ed-avatar-picker" class="grid grid-cols-6 gap-1.5 max-h-36 overflow-y-auto p-1.5 bg-[#131a2a] border border-slate-800 rounded-xl"></div>
                     <div id="ed-color-picker" class="grid grid-cols-7 gap-2 justify-items-center p-2 bg-[#131a2a] border border-slate-800 rounded-xl"></div>
                 </div>
             </details>
@@ -469,17 +464,17 @@
             <!-- Host Controls (Only visible to Host) -->
             <div id="ed-host-controls" class="hidden rpg-surface border border-amber-500/30 rounded-2xl p-3.5 mb-4">
                 <div class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2.5 flex items-center gap-1.5">
-                    <iconify-icon icon="lucide:crown" width="14" height="14"></iconify-icon>
+                    <i data-lucide="crown" class="w-3.5 h-3.5"></i>
                     <span>Керування Хоста</span>
                 </div>
                 <div class="space-y-2.5">
                     <button id="ed-unbind-btn" type="button" class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-2 px-3 rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                        <iconify-icon icon="lucide:user-minus" width="15" height="15"></iconify-icon>
-                        <span>Відв'язати власника (зробити вільним)</span>
+                        <i data-lucide="user-minus" class="w-4 h-4"></i>
+                        <span>Відв'язати власника</span>
                     </button>
-                    <div class="flex gap-2">
-                        <select id="ed-reassign-select" class="flex-1 bg-[#131a2a] border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 outline-none"></select>
-                        <button id="ed-reassign-btn" type="button" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold px-3 py-2 rounded-xl text-xs cursor-pointer shrink-0">
+                    <div class="flex items-center gap-2 w-full">
+                        <select id="ed-reassign-select" class="min-w-0 flex-1 bg-[#131a2a] border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 outline-none"></select>
+                        <button id="ed-reassign-btn" type="button" class="shrink-0 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold px-3 py-2 rounded-xl text-xs cursor-pointer">
                             Перепризначити
                         </button>
                     </div>
@@ -488,7 +483,7 @@
 
             <!-- Delete Character -->
             <button id="ed-delete-btn" type="button" class="w-full bg-red-600/15 hover:bg-red-600/25 border border-red-500/35 text-red-400 font-bold py-2.5 rounded-xl text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
-                <iconify-icon icon="lucide:trash-2" width="15" height="15"></iconify-icon>
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
                 <span>Видалити персонажа</span>
             </button>
         </div>
@@ -500,7 +495,7 @@
     <div id="create-char-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md rpg-card border rounded-3xl p-5 sm:p-6 max-h-[90vh] overflow-y-auto shadow-2xl">
             <h2 class="text-xl font-black mb-4 flex items-center gap-2">
-                <iconify-icon icon="lucide:user-plus" width="20" height="20" class="text-amber-400"></iconify-icon>
+                <i data-lucide="user-plus" class="w-5 h-5 text-amber-400"></i>
                 <span>Новий персонаж</span>
             </h2>
 
@@ -527,7 +522,7 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- MODAL: 2-STEP CURSE FLOW ("Проклясти")     -->
+    <!-- MODAL: 2-STEP CURSE FLOW (STRICTLY 3 CURSES)-->
     <!-- ========================================== -->
     <div id="curse-flow-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md rpg-card border border-fuchsia-500/35 rounded-3xl p-5 sm:p-6 max-h-[88vh] flex flex-col shadow-2xl">
@@ -537,69 +532,20 @@
                     <span>Кого проклясти?</span>
                 </h2>
                 <button id="close-curse-flow-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
-                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
             <!-- Step 1: Target Selection -->
             <div id="curse-step-1" class="flex-1 overflow-y-auto space-y-2"></div>
 
-            <!-- Step 2: Curse Selection -->
+            <!-- Step 2: Curse Selection (Strictly 3 Curses) -->
             <div id="curse-step-2" class="hidden flex-1 overflow-y-auto space-y-2.5">
                 <button id="curse-back-btn" type="button" class="text-xs font-bold text-slate-400 hover:text-slate-200 flex items-center gap-1 mb-1 cursor-pointer">
-                    <iconify-icon icon="lucide:arrow-left" width="14" height="14"></iconify-icon>
+                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
                     <span>Обрати іншу жертву</span>
                 </button>
-
-                <button type="button" data-curse="sex-change" class="curse-option-btn w-full text-left rpg-surface hover:border-pink-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-pink-500/15 border border-pink-500/35 flex items-center justify-center text-pink-400 shrink-0">
-                        <iconify-icon icon="lucide:venus-and-mars" width="22" height="22"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-100">Зміна статі</div>
-                        <div class="text-xs text-slate-400">Змінює стать та дає -5 до сили на наступний бій</div>
-                    </div>
-                </button>
-
-                <button type="button" data-curse="chicken" class="curse-option-btn w-full text-left rpg-surface hover:border-yellow-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-yellow-400/15 border border-yellow-400/35 flex items-center justify-center text-yellow-400 shrink-0">
-                        <iconify-icon icon="game-icons:rooster" width="24" height="24"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-100">Курка на голові</div>
-                        <div class="text-xs text-slate-400">-1 до кидка на змивку (вкл/викл)</div>
-                    </div>
-                </button>
-
-                <button type="button" data-curse="mirror" class="curse-option-btn w-full text-left rpg-surface hover:border-cyan-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-cyan-400/15 border border-cyan-400/35 flex items-center justify-center text-cyan-400 shrink-0">
-                        <iconify-icon icon="game-icons:shattered-glass" width="24" height="24"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-100">Зле дзеркало</div>
-                        <div class="text-xs text-slate-400">Бонуси лише від броні (вкл/викл)</div>
-                    </div>
-                </button>
-
-                <button type="button" data-curse="lose-level" class="curse-option-btn w-full text-left rpg-surface hover:border-red-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400 shrink-0">
-                        <iconify-icon icon="lucide:trending-down" width="22" height="22"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-100">Втрата рівня</div>
-                        <div class="text-xs text-slate-400">-1 рівень (мінімум 1)</div>
-                    </div>
-                </button>
-
-                <button type="button" data-curse="lose-gear" class="curse-option-btn w-full text-left rpg-surface hover:border-orange-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/35 flex items-center justify-center text-orange-400 shrink-0">
-                        <iconify-icon icon="lucide:shield-off" width="22" height="22"></iconify-icon>
-                    </div>
-                    <div>
-                        <div class="font-extrabold text-sm text-slate-100">Втрата шмотки</div>
-                        <div class="text-xs text-slate-400">-1 до бонусу шмоток</div>
-                    </div>
-                </button>
+                <div id="curse-step-2-options" class="space-y-2.5"></div>
             </div>
         </div>
     </div>
@@ -611,11 +557,11 @@
         <div class="w-full max-w-sm rpg-card border rounded-3xl p-6 text-center shadow-2xl">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-lg font-black flex items-center gap-2">
-                    <iconify-icon icon="lucide:qr-code" width="20" height="20" class="text-amber-400"></iconify-icon>
+                    <i data-lucide="qr-code" class="w-5 h-5 text-amber-400"></i>
                     <span>Запросити в кімнату</span>
                 </h2>
                 <button id="close-qr-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
-                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
@@ -629,7 +575,7 @@
             </div>
 
             <button id="qr-copy-link-btn" type="button" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-black py-3.5 rounded-2xl transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
-                <iconify-icon icon="lucide:copy" width="18" height="18"></iconify-icon>
+                <i data-lucide="copy" class="w-4 h-4"></i>
                 <span>Скопіювати посилання</span>
             </button>
         </div>
@@ -642,11 +588,11 @@
         <div class="w-full max-w-sm rpg-card border rounded-3xl p-5 shadow-2xl">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-lg font-black flex items-center gap-2">
-                    <iconify-icon icon="lucide:users" width="20" height="20" class="text-emerald-400"></iconify-icon>
+                    <i data-lucide="users" class="w-5 h-5 text-emerald-400"></i>
                     <span>Зараз у кімнаті</span>
                 </h2>
                 <button id="close-online-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
-                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
             <div id="online-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
@@ -660,89 +606,195 @@
     <aside id="log-drawer" class="fixed top-0 right-0 bottom-0 z-50 w-full max-w-sm bg-[#131a2a] border-l border-slate-800 flex flex-col transition-transform duration-200 drawer-closed shadow-2xl">
         <div class="p-4 border-b border-slate-800 flex items-center justify-between">
             <h2 class="text-lg font-black flex items-center gap-2">
-                <iconify-icon icon="lucide:scroll-text" width="20" height="20" class="text-purple-400"></iconify-icon>
+                <i data-lucide="scroll-text" class="w-5 h-5 text-purple-400"></i>
                 <span>Хроніка ганьби</span>
             </h2>
             <button id="close-log-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
-                <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
         <div id="log-list" class="flex-1 overflow-y-auto p-3 space-y-2 text-xs sm:text-sm"></div>
     </aside>
 
     <!-- ========================================== -->
-    <!-- MODAL: RULES (2 TABS: БАЗА & ДОПИ/ПРОКЛЯТТЯ)-->
+    <!-- MODAL: RULES (2 TABS: АЛГОРИТМ & ЗОЛОТІ)   -->
     <!-- ========================================== -->
-    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
-        <div class="w-full max-w-2xl rpg-card border rounded-3xl p-4 sm:p-6 max-h-[90vh] flex flex-col shadow-2xl">
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+        <div class="w-full max-w-2xl rpg-card border rounded-3xl p-4 sm:p-6 max-h-[92vh] flex flex-col shadow-2xl">
             <div class="flex items-center justify-between mb-3 shrink-0">
                 <h2 class="text-lg sm:text-xl font-black flex items-center gap-2">
-                    <iconify-icon icon="lucide:book-open" width="22" height="22" class="text-sky-400"></iconify-icon>
-                    <span>Пам'ятка манчкіна</span>
+                    <i data-lucide="book-open" class="w-5 h-5 text-sky-400"></i>
+                    <span>Правила манчкіна</span>
                 </h2>
                 <button id="close-rules-btn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer">
-                    <iconify-icon icon="lucide:x" width="16" height="16"></iconify-icon>
+                    <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
 
+            <!-- 2 Tabs -->
             <div class="grid grid-cols-2 gap-1.5 rpg-surface border p-1 rounded-2xl mb-4 shrink-0">
-                <button id="tab-base-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5">
-                    <iconify-icon icon="lucide:shield" width="15" height="15"></iconify-icon>
-                    <span>База</span>
+                <button id="tab-flow-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer bg-amber-500 text-slate-950 flex items-center justify-center gap-1.5">
+                    <i data-lucide="git-branch" class="w-4 h-4"></i>
+                    <span>Послідовність ходу</span>
                 </button>
-                <button id="tab-dlc-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer text-slate-400 flex items-center justify-center gap-1.5">
-                    <iconify-icon icon="game-icons:skull-crossed-bones" width="15" height="15"></iconify-icon>
-                    <span>Допи / Прокляття</span>
+                <button id="tab-golden-btn" type="button" class="py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer text-slate-400 flex items-center justify-center gap-1.5">
+                    <i data-lucide="crown" class="w-4 h-4"></i>
+                    <span>Золоті правила</span>
                 </button>
             </div>
 
-            <div class="flex-1 overflow-y-auto pr-0.5 space-y-3 text-xs sm:text-sm">
-                <div id="tab-base-content" class="space-y-3">
-                    <div class="rpg-surface border rounded-2xl p-3.5">
-                        <h3 class="font-black text-amber-400 mb-1.5 flex items-center gap-1.5">
-                            <iconify-icon icon="lucide:door-open" width="16" height="16"></iconify-icon>
-                            <span>Фази ходу</span>
-                        </h3>
-                        <ol class="list-decimal pl-4 space-y-1 text-slate-300">
-                            <li><strong>Вибити двері:</strong> тягни верхню карту Дверей у відкриту.</li>
-                            <li><strong>Бій / Прокляття:</strong> монстр — бийся (змивка на 5–6); прокляття — діє одразу.</li>
-                            <li><strong>Шукати неприємності або Чистити нички:</strong> якщо монстра не було, зіграй монстра з руки або тягни Двері взакриту.</li>
-                            <li><strong>Щедрість:</strong> на руці макс. 5 карт (у Дварфа — 6). Зайве віддай найслабшому.</li>
-                        </ol>
+            <!-- Tab Content -->
+            <div class="flex-1 overflow-y-auto pr-0.5 text-xs sm:text-sm">
+                <!-- TAB 1: BRANCHING FLOWCHART ALGORITHM -->
+                <div id="tab-flow-content" class="flex flex-col items-center">
+                    <!-- Step 1: Kick Open the Door -->
+                    <div class="w-full max-w-md rpg-surface border border-amber-500/40 rounded-2xl p-3.5 text-center shadow-lg">
+                        <div class="inline-flex items-center gap-1.5 text-amber-400 font-black uppercase tracking-wider text-xs mb-1">
+                            <span class="w-5 h-5 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center text-[11px] font-black">1</span>
+                            <span>Вибий двері</span>
+                        </div>
+                        <p class="text-slate-300 text-xs sm:text-sm">Відкрий верхню карту Дверей <strong>долілиць → горілиць</strong>, щоб усі бачили.</p>
                     </div>
-                    <div class="rpg-surface border rounded-2xl p-3.5">
-                        <h3 class="font-black text-amber-400 mb-1.5 flex items-center gap-1.5">
-                            <iconify-icon icon="lucide:crown" width="16" height="16"></iconify-icon>
-                            <span>Золоті правила</span>
-                        </h3>
-                        <ul class="list-disc pl-4 space-y-1 text-slate-300">
-                            <li>Рівень не падає нижче 1. Переможний рівень (10 / 20) — тільки за вбивство монстра.</li>
-                            <li>Продаж шмоток: 1000 золотих = 1 рівень (тільки у свій хід поза боєм).</li>
-                            <li>Слоти: 1 головняк, 1 бронік, 1 взуття, 2 руки + 1 Велика шмотка (Дварф — безліміт).</li>
-                        </ul>
+
+                    <!-- Vertical Connector -->
+                    <div class="flex flex-col items-center my-1">
+                        <div class="w-0.5 h-4 bg-slate-600"></div>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 -mt-1"></i>
+                    </div>
+
+                    <!-- Decision Badge -->
+                    <div class="bg-purple-500/20 border-2 border-purple-400/60 text-purple-200 font-black text-xs sm:text-sm px-5 py-1.5 rounded-full shadow-[0_0_16px_rgba(168,85,247,0.25)]">
+                        Що за дверима?
+                    </div>
+
+                    <!-- Split Connector -->
+                    <div class="w-full max-w-xl grid grid-cols-3 px-6 sm:px-10 mt-1">
+                        <div class="border-t-2 border-l-2 border-red-500/50 h-4 rounded-tl-xl"></div>
+                        <div class="border-t-2 border-purple-500/50 h-4 flex justify-center">
+                            <div class="w-0.5 h-full bg-purple-500/50"></div>
+                        </div>
+                        <div class="border-t-2 border-r-2 border-sky-500/50 h-4 rounded-tr-xl"></div>
+                    </div>
+
+                    <!-- 3-Column Branch Split -->
+                    <div class="w-full grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <!-- BRANCH 1: MONSTER -->
+                        <div class="rpg-surface border border-red-500/40 rounded-2xl p-3 flex flex-col">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-red-500/20 border border-red-500/40 text-red-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Монстр!</span>
+                                <iconify-icon icon="game-icons:crossed-swords" width="16" height="16" style="color:#ef4444;"></iconify-icon>
+                            </div>
+                            <p class="text-slate-300 text-xs leading-relaxed mb-2.5">
+                                <strong>Бій:</strong> твоя Сила &gt; Монстра (рівна = поразка, крім <strong>Воїна</strong>).
+                            </p>
+                            <div class="space-y-1.5 mt-auto">
+                                <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-2">
+                                    <div class="text-emerald-400 font-black text-[11px]">Перемога</div>
+                                    <div class="text-slate-300 text-[11px]">+Рівень та Скарби.</div>
+                                </div>
+                                <div class="bg-red-500/10 border border-red-500/30 rounded-xl p-2">
+                                    <div class="text-red-400 font-black text-[11px]">Поразка / Змивка</div>
+                                    <div class="text-slate-300 text-[11px]">d6: <strong>5–6</strong> успіх; <strong>1–4</strong> <em>Непотребство</em>.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BRANCH 2: CURSE -->
+                        <div class="rpg-surface border border-purple-500/40 rounded-2xl p-3 flex flex-col">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-purple-500/20 border border-purple-500/40 text-purple-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Прокляття</span>
+                                <iconify-icon icon="game-icons:skull-crossed-bones" width="16" height="16" style="color:#c084fc;"></iconify-icon>
+                            </div>
+                            <p class="text-slate-300 text-xs leading-relaxed mb-2.5">
+                                <strong>Діє миттєво</strong> проти тебе (якщо може). Після цього переходь до кроку 2:
+                            </p>
+                            <div class="bg-purple-500/10 border border-purple-500/30 rounded-xl p-2 mt-auto text-[11px] text-slate-300">
+                                <strong>Чистиш нички</strong> або <strong>Шукаєш неприємностей</strong>.
+                            </div>
+                        </div>
+
+                        <!-- BRANCH 3: OTHER CARD -->
+                        <div class="rpg-surface border border-sky-500/40 rounded-2xl p-3 flex flex-col">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Інша карта</span>
+                                <iconify-icon icon="game-icons:treasure-map" width="16" height="16" style="color:#38bdf8;"></iconify-icon>
+                            </div>
+                            <p class="text-slate-300 text-xs leading-relaxed mb-2.5">
+                                Забери карту <strong>у руку</strong>. Потім обери одне:
+                            </p>
+                            <div class="space-y-1.5 mt-auto">
+                                <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-2">
+                                    <div class="text-amber-400 font-black text-[11px]">Шукати неприємностей</div>
+                                    <div class="text-slate-300 text-[11px]">Зіграй монстра з руки.</div>
+                                </div>
+                                <div class="bg-sky-500/10 border border-sky-500/30 rounded-xl p-2">
+                                    <div class="text-sky-400 font-black text-[11px]">Почистити нички</div>
+                                    <div class="text-slate-300 text-[11px]">Візьми 1 Двері долілиць.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Converge Connector -->
+                    <div class="w-full max-w-lg grid grid-cols-2 px-6 sm:px-12">
+                        <div class="border-b-2 border-l-2 border-slate-600/70 h-4 rounded-bl-xl"></div>
+                        <div class="border-b-2 border-r-2 border-slate-600/70 h-4 rounded-br-xl"></div>
+                    </div>
+                    <div class="flex flex-col items-center mb-1">
+                        <div class="w-0.5 h-3 bg-slate-600"></div>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 -mt-1"></i>
+                    </div>
+
+                    <!-- Final Step: Charity -->
+                    <div class="w-full max-w-md rpg-surface border border-emerald-500/40 rounded-2xl p-3.5 text-center shadow-lg">
+                        <div class="inline-flex items-center gap-1.5 text-emerald-400 font-black uppercase tracking-wider text-xs mb-1">
+                            <span class="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-[11px] font-black">3</span>
+                            <span>Від щедрот</span>
+                        </div>
+                        <p class="text-slate-300 text-xs sm:text-sm">
+                            На руці макс. <strong>5 карт</strong> (для <strong>Дварфа</strong> — <strong>6</strong>). Зайві віддай гравцю з найнижчим рівнем (якщо це ти — скинь).
+                        </p>
                     </div>
                 </div>
 
-                <div id="tab-dlc-content" class="hidden space-y-3">
-                    <div class="rpg-surface border rounded-2xl p-3.5">
-                        <h3 class="font-black text-lime-400 mb-1.5 flex items-center gap-1.5">
-                            <iconify-icon icon="game-icons:orc-head" width="18" height="18"></iconify-icon>
-                            <span>Манчкін 2: Скажена Сокира (Орк)</span>
+                <!-- TAB 2: GOLDEN RULES -->
+                <div id="tab-golden-content" class="hidden space-y-3">
+                    <div class="rpg-surface border border-amber-500/30 rounded-2xl p-3.5">
+                        <h3 class="font-black text-amber-400 mb-2 flex items-center gap-1.5">
+                            <i data-lucide="crown" class="w-4 h-4"></i>
+                            <span>Головні заповіді</span>
                         </h3>
-                        <ul class="list-disc pl-4 space-y-1 text-slate-300">
-                            <li>Орк може скинути <strong>1 рівень</strong>, щоб повністю проігнорувати прокляття.</li>
-                            <li>Якщо Орк переміг монстра сам із перевагою в <strong>10+ сили</strong>, отримує <strong>+1 додатковий рівень</strong>.</li>
+                        <ul class="list-disc pl-4 space-y-1.5 text-slate-300">
+                            <li><strong>Переможний рівень</strong> (10-й або 20-й) можна отримати <strong>тільки в бою</strong> (або картою, де прямо вказано, що вона може бути переможною).</li>
+                            <li><strong>Бойова сила</strong> = Рівень + бонуси від шмоток + одноразові модифікатори - штрафи проклять.</li>
+                            <li><strong>Допомога в бою:</strong> можна покликати одного помічника за домовленістю про Скарби; рівень за монстра отримує лише власник ходу (крім Ельфа-помічника).</li>
+                            <li><strong>Карти сильніші за правила.</strong> Продаж шмоток на <strong>1000 золотих = +1 рівень</strong> (лише у свій хід поза боєм).</li>
                         </ul>
                     </div>
+
                     <div class="rpg-surface border rounded-2xl p-3.5">
-                        <h3 class="font-black text-fuchsia-300 mb-1.5 flex items-center gap-1.5">
-                            <iconify-icon icon="game-icons:skull-crossed-bones" width="18" height="18"></iconify-icon>
-                            <span>Популярні прокляття</span>
+                        <h3 class="font-black text-emerald-400 mb-2 flex items-center gap-1.5">
+                            <iconify-icon icon="game-icons:elf-ear" width="16" height="16"></iconify-icon>
+                            <span>Раси</span>
                         </h3>
-                        <ul class="list-disc pl-4 space-y-1 text-slate-300">
-                            <li><strong>Зміна статі:</strong> змінює стать персонажа та дає <strong>-5 до сили</strong> на наступний бій.</li>
-                            <li><strong>Курка на голові:</strong> -1 на всі кидки змивки, поки не знімеш.</li>
-                            <li><strong>Зле дзеркало:</strong> у наступному бою працюють бонуси лише від броні.</li>
+                        <ul class="space-y-1.5 text-slate-300">
+                            <li><strong class="text-emerald-300">Ельф:</strong> +1 до змивки; отримує +1 рівень за кожного монстра, якого допоміг убити.</li>
+                            <li><strong class="text-amber-300">Дварф:</strong> може тримати до <strong>6 карт</strong> на руці та носити скільки завгодно <strong>Великих</strong> шмоток.</li>
+                            <li><strong class="text-orange-300">Дрібнолюдник:</strong> 1 раз за хід продає одну шмотку за подвійну ціну; може скинути карту, щоб перекинути невдалу змивку.</li>
+                            <li id="rules-orc-item"><strong class="text-lime-400">Орк (Скажена Сокира):</strong> може скинути 1 рівень, щоб проігнорувати прокляття; +1 додатковий рівень за перемогу з перевагою 10+.</li>
+                        </ul>
+                    </div>
+
+                    <div class="rpg-surface border rounded-2xl p-3.5">
+                        <h3 class="font-black text-purple-400 mb-2 flex items-center gap-1.5">
+                            <iconify-icon icon="game-icons:wizard-staff" width="16" height="16"></iconify-icon>
+                            <span>Класи</span>
+                        </h3>
+                        <ul class="space-y-1.5 text-slate-300">
+                            <li><strong class="text-red-400">Воїн:</strong> перемагає при рівній силі з монстром; скидає до 3 карт у бою (+1 сили за кожну).</li>
+                            <li><strong class="text-purple-300">Чарівник:</strong> скидає до 3 карт для +1 до змивки; скидає всю руку (мін. 3 карти), щоб приборкати монстра.</li>
+                            <li><strong class="text-rose-400">Злодій:</strong> підрізає гравця (-2 в бою за карту); краде дрібну шмотку (кидок 4–6 за карту).</li>
+                            <li><strong class="text-yellow-400">Клірик:</strong> воскрешає верхню карту зі скиду; скидає до 3 карт проти Андедів (+3 сили за кожну).</li>
                         </ul>
                     </div>
                 </div>
@@ -776,12 +828,12 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- APPLICATION LOGIC & FIREBASE (v10.12.2)    -->
+    <!-- APPLICATION LOGIC & FIREBASE (v10 Modular) -->
     <!-- ========================================== -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
         // =========================================================================
         // EMBEDDED FIREBASE CONFIGURATION (manchkin-live)
@@ -797,7 +849,12 @@
 
         const APP_ID = "manchkin-live";
 
-        // --- Safe Service Worker Registration (only http/https) ---
+        // Initial Lucide pass ONCE on static DOM
+        if (window.lucide) {
+            window.lucide.createIcons();
+        }
+
+        // --- Safe Service Worker Registration ---
         try {
             if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.protocol === "http:")) {
                 window.addEventListener("load", () => {
@@ -822,18 +879,18 @@
             pwaInstallBtn.classList.add("hidden");
         });
 
-        // --- 30 Verified RPG Avatars ---
+        // --- 30 100% Verified RPG Avatars (NO blank slots!) ---
         const AVATARS = [
-            "game-icons:wolf-head", "game-icons:rat", "game-icons:ghost",
-            "game-icons:spectre", "game-icons:vampire-dracula", "game-icons:dragon-head",
-            "game-icons:skull-crossed-bones", "game-icons:spell-book", "game-icons:treasure-map",
-            "game-icons:castle", "game-icons:crown", "game-icons:beer-stein",
-            "game-icons:campfire", "game-icons:battle-axe", "game-icons:sword-brandish",
-            "game-icons:shield", "game-icons:helmet", "game-icons:goblin-head",
-            "game-icons:imp", "game-icons:potion-ball", "game-icons:crystal-ball",
-            "game-icons:jester-hat", "game-icons:hood", "game-icons:bow-arrow",
-            "game-icons:dagger-rose", "game-icons:mimic-chest", "game-icons:cat",
-            "game-icons:raven", "game-icons:spider-face", "game-icons:dice-six-faces-six"
+            "game-icons:wolf-head", "game-icons:rat", "game-icons:spectre",
+            "game-icons:ghost", "game-icons:vampire-dracula", "game-icons:pirate-skull",
+            "game-icons:spell-book", "game-icons:treasure-map", "game-icons:castle",
+            "game-icons:beer-stein", "game-icons:campfire", "game-icons:crowned-skull",
+            "game-icons:crown", "game-icons:battle-axe", "game-icons:crystal-ball",
+            "game-icons:goblin-head", "game-icons:jester-hat", "game-icons:cat",
+            "game-icons:flail", "game-icons:poison-bottle", "game-icons:raven",
+            "game-icons:pirate-flag", "game-icons:shield", "game-icons:skull-crossed-bones",
+            "game-icons:dragon-head", "game-icons:crossed-swords", "game-icons:chest",
+            "game-icons:wizard-face", "game-icons:orc-head", "game-icons:viking-helmet"
         ];
 
         // --- 14 Vibrant Accent Colors ---
@@ -854,22 +911,53 @@
             { id: "yellow",  hex: "#eab308" }
         ];
 
-        // --- Verified Races ---
+        // --- Verified Races (Proper UA Localization: Дварф, Дрібнолюдник) ---
         const RACES = [
-            { name: "Людина",   icon: "game-icons:person",     color: "#94a3b8", dlc: "base" },
-            { name: "Ельф",     icon: "game-icons:elf-ear",    color: "#10b981", dlc: "base" },
-            { name: "Дварф",    icon: "game-icons:dwarf-face", color: "#f59e0b", dlc: "base" },
-            { name: "Халфлінг", icon: "game-icons:footsteps",  color: "#f97316", dlc: "base" },
-            { name: "Орк",      icon: "game-icons:orc-head",   color: "#84cc16", dlc: "dlc2" }
+            { name: "Людина",       icon: "game-icons:person",     color: "#94a3b8", dlc: "base" },
+            { name: "Ельф",         icon: "game-icons:elf-ear",    color: "#10b981", dlc: "base" },
+            { name: "Дварф",        icon: "game-icons:dwarf-face", color: "#f59e0b", dlc: "base" },
+            { name: "Дрібнолюдник", icon: "game-icons:footsteps",  color: "#f97316", dlc: "base" },
+            { name: "Орк",          icon: "game-icons:orc-head",   color: "#84cc16", dlc: "dlc2" }
         ];
 
-        // --- Verified Classes ---
+        // --- Verified Classes (Proper UA Localization: Злодій) ---
         const CLASSES = [
-            { name: "Без класу", icon: "lucide:ban",               color: "#94a3b8" },
-            { name: "Воїн",      icon: "game-icons:crossed-swords", color: "#ef4444" },
-            { name: "Чарівник",  icon: "game-icons:wizard-staff",   color: "#a855f7" },
-            { name: "Клірик",    icon: "game-icons:ankh",           color: "#eab308" },
-            { name: "Злодій",    icon: "game-icons:hooded-figure",  color: "#f43f5e" }
+            { name: "Без класу", icon: "game-icons:cancel",       color: "#94a3b8" },
+            { name: "Воїн",      icon: "game-icons:broadsword",   color: "#ef4444" },
+            { name: "Чарівник",  icon: "game-icons:wizard-staff", color: "#a855f7" },
+            { name: "Злодій",    icon: "game-icons:daggers",      color: "#f43f5e" },
+            { name: "Клірик",    icon: "game-icons:ankh",         color: "#eab308" }
+        ];
+
+        // --- STRICTLY ONLY 3 CURSES ---
+        const CURSE_DEFS = [
+            {
+                key: "sexChange",
+                title: "Зміна статі",
+                short: "-5 бій",
+                desc: "-5 до сили в наступному бою",
+                icon: "game-icons:drama-masks",
+                color: "#f472b6",
+                badgeClass: "bg-pink-500/15 border-pink-500/40 text-pink-300"
+            },
+            {
+                key: "chicken",
+                title: "Курка на голові",
+                short: "Курка (-1)",
+                desc: "-1 до всіх кидків кубика",
+                icon: "game-icons:rooster",
+                color: "#facc15",
+                badgeClass: "bg-yellow-500/15 border-yellow-500/40 text-yellow-300"
+            },
+            {
+                key: "mirror",
+                title: "Зле дзеркало",
+                short: "Дзеркало",
+                desc: "Бонуси від шмоток не діють (окрім броні)",
+                icon: "game-icons:shattered-glass",
+                color: "#22d3ee",
+                badgeClass: "bg-cyan-500/15 border-cyan-500/40 text-cyan-300"
+            }
         ];
 
         // --- App State ---
@@ -880,10 +968,11 @@
         let unsubscribeRoom = null;
         let presenceTimer = null;
 
-        // Cached JSON snapshot to PREVENT blinking/flickering on heartbeat updates
-        let lastGameStateJson = "";
+        // Strict hash caches to guarantee ZERO flickering
+        let lastBoardStateHash = "";
+        let lastHistoryHash = "";
 
-        let selectedWinLevel = 10;
+        let selectedMaxLevel = 10;
         let editingCharId = null;
         let newCharAvatar = AVATARS[0];
         let newCharColor = COLORS[0].id;
@@ -909,13 +998,11 @@
         const displayRoomCode = document.getElementById("display-room-code");
         const onlineCountEl = document.getElementById("online-count");
         const hostBadge = document.getElementById("host-badge");
-        const dlcBadgesEl = document.getElementById("dlc-badges");
         const newGameBtn = document.getElementById("new-game-btn");
         const winLevelBadge = document.getElementById("win-level-badge");
         const boardGrid = document.getElementById("board-grid");
         const emptyState = document.getElementById("empty-state");
 
-        // Modals
         const editorModal = document.getElementById("editor-modal");
         const createCharModal = document.getElementById("create-char-modal");
         const curseFlowModal = document.getElementById("curse-flow-modal");
@@ -974,8 +1061,8 @@
             return doc(db, "artifacts", APP_ID, "public", "data", "munchkin_rooms", code);
         }
 
-        function getWinLevel() {
-            return Number(currentRoomData?.winLevel || 10);
+        function getMaxLevel() {
+            return Number(currentRoomData?.maxLevel || currentRoomData?.winLevel || 10);
         }
 
         function isHost() {
@@ -987,11 +1074,58 @@
             return char.ownerId === currentUser.uid || isHost();
         }
 
+        // Normalize curses object safely (backward compatible)
+        function normalizeCurses(p) {
+            const res = { sexChange: false, chicken: false, mirror: false };
+            if (!p) return res;
+            if (p.sexChangePenalty) res.sexChange = true;
+            if (p.curses && !Array.isArray(p.curses) && typeof p.curses === "object") {
+                res.sexChange = Boolean(p.curses.sexChange || res.sexChange);
+                res.chicken = Boolean(p.curses.chicken);
+                res.mirror = Boolean(p.curses.mirror);
+            } else if (Array.isArray(p.curses)) {
+                p.curses.forEach(c => {
+                    if (c && c.id === "chicken") res.chicken = true;
+                    if (c && c.id === "mirror") res.mirror = true;
+                    if (c && c.id === "sexChange") res.sexChange = true;
+                });
+            }
+            return res;
+        }
+
+        // Normalize races (auto-migrate legacy "Халфлінг"/"Напіврослик"/"Гном" -> "Дрібнолюдник"/"Дварф")
+        function normalizeRaces(p) {
+            const mapName = (n) => {
+                if (n === "Халфлінг" || n === "Напіврослик") return "Дрібнолюдник";
+                if (n === "Гном") return "Дварф";
+                return n;
+            };
+            if (Array.isArray(p?.races) && p.races.length) {
+                return p.races.map(mapName);
+            }
+            const arr = [];
+            if (p?.race) arr.push(mapName(p.race));
+            if (p?.race2) arr.push(mapName(p.race2));
+            return arr.length ? arr : ["Людина"];
+        }
+
+        // Normalize classes (auto-migrate legacy "Крадій" -> "Злодій")
+        function normalizeClasses(p) {
+            const mapName = (n) => (n === "Крадій" ? "Злодій" : n);
+            if (Array.isArray(p?.classes) && p.classes.length) {
+                return p.classes.map(mapName);
+            }
+            const arr = [];
+            if (p?.class1) arr.push(mapName(p.class1));
+            if (p?.class2) arr.push(mapName(p.class2));
+            return arr.length ? arr : ["Без класу"];
+        }
+
         function getCombatPower(p) {
             const level = Number(p.level ?? 1);
             const gear = Number(p.gear ?? 0);
-            const penalty = p.sexChangePenalty ? -5 : 0;
-            return level + gear + penalty;
+            const curses = normalizeCurses(p);
+            return level + gear - (curses.sexChange ? 5 : 0);
         }
 
         function getAvailableRaces() {
@@ -1011,11 +1145,11 @@
             return (COLORS.find(c => c.id === colorId) || COLORS[0]).hex;
         }
 
-        function renderAvatarBadge(avatar, colorHex, sizePx = 44, iconPx = 24) {
-            const iconName = (typeof avatar === "string" && avatar.includes(":")) ? avatar : "game-icons:helmet";
+        function renderAvatarBadge(avatar, colorHex, sizePx = 46, iconPx = 25) {
+            const iconName = (typeof avatar === "string" && AVATARS.includes(avatar)) ? avatar : "game-icons:viking-helmet";
             return `
                 <div class="rounded-full flex items-center justify-center shrink-0 border"
-                     style="width:${sizePx}px; height:${sizePx}px; background:radial-gradient(circle, ${colorHex}26 0%, #0d121f 80%); border-color:${colorHex}66; box-shadow:0 0 14px ${colorHex}33;">
+                     style="width:${sizePx}px; height:${sizePx}px; background:radial-gradient(circle, ${colorHex}26 0%, #0d1322 80%); border-color:${colorHex}66; box-shadow:0 0 14px ${colorHex}33;">
                     <iconify-icon icon="${escapeHtml(iconName)}" width="${iconPx}" height="${iconPx}" style="color:${colorHex}; filter:drop-shadow(0 0 5px ${colorHex}80);"></iconify-icon>
                 </div>
             `;
@@ -1058,15 +1192,50 @@
             return [{ id: generateId("log"), time: getTimeString(), text }, ...existing].slice(0, 60);
         }
 
+        // Compute strict board state hash (EXCLUDES presence, online, lastSeen, history)
+        function computeBoardStateHash(data) {
+            const playersMap = data?.players || {};
+            const normalizedPlayers = Object.entries(playersMap)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([id, p]) => {
+                    const races = normalizeRaces(p);
+                    const classes = normalizeClasses(p);
+                    const curses = normalizeCurses(p);
+                    return {
+                        id,
+                        name: p.name || "",
+                        avatar: p.avatar || "",
+                        color: p.color || "",
+                        level: Number(p.level ?? 1),
+                        gear: Number(p.gear ?? 0),
+                        gender: p.gender || "M",
+                        race: races[0] || "Людина",
+                        race2: races[1] || "",
+                        class1: classes[0] || "Без класу",
+                        class2: classes[1] || "",
+                        curses,
+                        ownerId: p.ownerId || null,
+                        wins: Number(p.wins ?? 0)
+                    };
+                });
+
+            return JSON.stringify({
+                players: normalizedPlayers,
+                maxLevel: Number(data?.maxLevel || data?.winLevel || 10),
+                expansions: data?.expansions || { base: true, dlc2: true },
+                hostId: data?.hostId || null
+            });
+        }
+
         // --- Win Level UI ---
-        function setWinLevelUI(lvl) {
-            selectedWinLevel = lvl;
+        function setMaxLevelUI(lvl) {
+            selectedMaxLevel = lvl;
             const is10 = lvl === 10;
             winLevel10Btn.className = `py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${is10 ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`;
             winLevel20Btn.className = `py-2 rounded-xl text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${!is10 ? "bg-amber-500 text-slate-950" : "text-slate-400 hover:text-slate-200"}`;
         }
-        winLevel10Btn.addEventListener("click", () => setWinLevelUI(10));
-        winLevel20Btn.addEventListener("click", () => setWinLevelUI(20));
+        winLevel10Btn.addEventListener("click", () => setMaxLevelUI(10));
+        winLevel20Btn.addEventListener("click", () => setMaxLevelUI(20));
 
         // --- Pickers ---
         function renderAvatarPicker(containerId, selected, colorId, onSelect) {
@@ -1106,7 +1275,7 @@
             });
         }
 
-        // --- Presence (Heartbeat) WITHOUT Board Flickering ---
+        // --- Presence (25s Heartbeat) WITHOUT touching Board DOM ---
         async function sendHeartbeat() {
             if (!currentUser || !currentRoomCode) return;
             try {
@@ -1121,7 +1290,7 @@
         function startPresence() {
             stopPresence();
             sendHeartbeat();
-            presenceTimer = setInterval(sendHeartbeat, 15000);
+            presenceTimer = setInterval(sendHeartbeat, 25000);
         }
 
         function stopPresence() {
@@ -1135,7 +1304,7 @@
             const presenceMap = currentRoomData?.presence || {};
             const now = Date.now();
             const uids = Object.entries(presenceMap)
-                .filter(([, ts]) => typeof ts === "number" && (now - ts < 45000))
+                .filter(([, ts]) => typeof ts === "number" && (now - ts < 65000))
                 .map(([uid]) => uid);
             if (currentUser && !uids.includes(currentUser.uid)) {
                 uids.unshift(currentUser.uid);
@@ -1145,8 +1314,10 @@
 
         function updateOnlineUIOnly() {
             const activeUids = getActiveOnlineUids();
-            onlineCountEl.textContent = String(Math.max(1, activeUids.length));
-
+            const countStr = String(Math.max(1, activeUids.length));
+            if (onlineCountEl.textContent !== countStr) {
+                onlineCountEl.textContent = countStr;
+            }
             if (!onlineModal.classList.contains("hidden")) {
                 renderOnlineModalList(activeUids);
             }
@@ -1177,7 +1348,7 @@
                                         <span>${escapeHtml(ownedChar.name)}</span>
                                         ${isMe ? `<span class="text-[10px] font-bold text-slate-400">(Ти)</span>` : ""}
                                     </div>
-                                    ${isRoomHost ? `<span class="text-[10px] font-black text-amber-400 inline-flex items-center gap-1"><iconify-icon icon="lucide:crown" width="11" height="11"></iconify-icon>Хост</span>` : ""}
+                                    ${isRoomHost ? `<span class="text-[10px] font-black text-amber-400 inline-flex items-center gap-1"><i data-lucide="crown" class="w-3 h-3"></i>Хост</span>` : ""}
                                 </div>
                             </div>
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
@@ -1189,21 +1360,24 @@
                     <div class="rpg-surface border rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <div class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-400 shrink-0">
-                                <iconify-icon icon="lucide:user" width="18" height="18"></iconify-icon>
+                                <i data-lucide="user" class="w-4 h-4"></i>
                             </div>
                             <div class="min-w-0">
                                 <div class="font-bold text-sm text-slate-300 truncate flex items-center gap-1.5">
                                     <span>Гість</span>
-                                    <span class="text-[11px] font-medium text-slate-500">(без персонажа)</span>
                                     ${isMe ? `<span class="text-[10px] font-bold text-slate-400">(Ти)</span>` : ""}
                                 </div>
-                                ${isRoomHost ? `<span class="text-[10px] font-black text-amber-400 inline-flex items-center gap-1"><iconify-icon icon="lucide:crown" width="11" height="11"></iconify-icon>Хост</span>` : ""}
+                                ${isRoomHost ? `<span class="text-[10px] font-black text-amber-400 inline-flex items-center gap-1"><i data-lucide="crown" class="w-3 h-3"></i>Хост</span>` : ""}
                             </div>
                         </div>
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
                     </div>
                 `;
             }).join("");
+
+            if (window.lucide) {
+                window.lucide.createIcons({ root: listEl });
+            }
         }
 
         // --- Firebase Initialization ---
@@ -1274,7 +1448,7 @@
                 await setDoc(roomRef, {
                     createdAt: Date.now(),
                     hostId: currentUser.uid,
-                    winLevel: selectedWinLevel,
+                    maxLevel: selectedMaxLevel,
                     expansions: { base: true, dlc2 },
                     presence: { [currentUser.uid]: Date.now() },
                     players: {
@@ -1287,8 +1461,7 @@
                             gear: 0,
                             wins: 0,
                             gender: "M",
-                            sexChangePenalty: false,
-                            curses: [],
+                            curses: { sexChange: false, chicken: false, mirror: false },
                             halfBreed: false,
                             races: ["Людина"],
                             superMunchkin: false,
@@ -1299,7 +1472,7 @@
                     history: [{
                         id: "init",
                         time: getTimeString(),
-                        text: `${initialName} створив(ла) кімнату ${code} (до ${selectedWinLevel} рівня${dlc2 ? ", Скажена Сокира" : ""})`
+                        text: `${initialName} створив(ла) кімнату ${code} (до ${selectedMaxLevel} рівня${dlc2 ? ", Скажена Сокира" : ""})`
                     }]
                 });
 
@@ -1345,8 +1518,10 @@
 
         function enterRoom(code) {
             currentRoomCode = code;
-            lastGameStateJson = "";
+            lastBoardStateHash = "";
+            lastHistoryHash = "";
             displayRoomCode.textContent = code;
+
             try {
                 const url = new URL(window.location.href);
                 url.searchParams.set("room", code);
@@ -1369,21 +1544,21 @@
                     const data = docSnap.data();
                     currentRoomData = data;
 
-                    // 1. Always update online count & modal (if open) without touching the board
+                    // 1. Update ONLY online counter & modal without touching the board
                     updateOnlineUIOnly();
 
-                    // 2. Compare ONLY game-state snapshot to kill flickering!
-                    const gameStateSnapshot = JSON.stringify({
-                        players: data.players || {},
-                        expansions: data.expansions || {},
-                        winLevel: data.winLevel || 10,
-                        hostId: data.hostId || null,
-                        history: data.history || []
-                    });
+                    // 2. Update History ONLY if history actually changed
+                    const histJson = JSON.stringify(data.history || []);
+                    if (histJson !== lastHistoryHash) {
+                        lastHistoryHash = histJson;
+                        renderHistory(data.history || []);
+                    }
 
-                    if (gameStateSnapshot !== lastGameStateJson) {
-                        lastGameStateJson = gameStateSnapshot;
-                        renderBoardAndMeta();
+                    // 3. Re-render Board ONLY if strict board hash changed (ZERO flickering!)
+                    const currentBoardHash = computeBoardStateHash(data);
+                    if (currentBoardHash !== lastBoardStateHash) {
+                        lastBoardStateHash = currentBoardHash;
+                        renderBoard();
                         if (!editorModal.classList.contains("hidden") && editingCharId) {
                             renderEditorModal();
                         }
@@ -1401,7 +1576,8 @@
             if (unsubscribeRoom) { unsubscribeRoom(); unsubscribeRoom = null; }
             currentRoomCode = null;
             currentRoomData = null;
-            lastGameStateJson = "";
+            lastBoardStateHash = "";
+            lastHistoryHash = "";
             boardGrid.innerHTML = "";
             editorModal.classList.add("hidden");
             curseFlowModal.classList.add("hidden");
@@ -1445,19 +1621,19 @@
             const entries = Object.entries(currentRoomData.players);
             if (!entries.length) return;
 
-            const winLvl = getWinLevel();
+            const maxLvl = getMaxLevel();
             const patch = {};
             const winners = [];
 
             entries.forEach(([pid, p]) => {
-                if (Number(p.level ?? 1) >= winLvl) {
+                if (Number(p.level ?? 1) >= maxLvl) {
                     patch[`players.${pid}.wins`] = Number(p.wins ?? 0) + 1;
                     winners.push(p.name);
                 }
                 patch[`players.${pid}.level`] = 1;
                 patch[`players.${pid}.gear`] = 0;
                 patch[`players.${pid}.sexChangePenalty`] = false;
-                patch[`players.${pid}.curses`] = [];
+                patch[`players.${pid}.curses`] = { sexChange: false, chicken: false, mirror: false };
             });
 
             const logText = winners.length
@@ -1468,36 +1644,22 @@
             showToast(winners.length ? "Перемогу зараховано!" : "Нову гру розпочато!");
         }
 
-        // --- Render Unified Board & Header Meta ---
-        function renderBoardAndMeta() {
+        // --- Render Unified Board (Scoped Lucide Refresh ONLY inside boardGrid) ---
+        function renderBoard() {
             if (!currentRoomData) return;
 
             const host = isHost();
             hostBadge.classList.toggle("hidden", !host);
             newGameBtn.classList.toggle("hidden", !host);
 
-            const winLvl = getWinLevel();
-            winLevelBadge.textContent = `До ${winLvl} рівня`;
+            const maxLvl = getMaxLevel();
+            winLevelBadge.textContent = `До ${maxLvl} рівня`;
 
-            const dlc2 = Boolean(currentRoomData?.expansions?.dlc2);
-            dlcBadgesEl.innerHTML = `
-                <span class="rpg-card border text-slate-300 text-[11px] font-bold px-2 py-1 rounded-xl inline-flex items-center gap-1">
-                    <iconify-icon icon="lucide:shield" width="12" height="12" class="text-slate-400"></iconify-icon>
-                    <span>База</span>
-                </span>
-                ${dlc2 ? `
-                    <span class="bg-lime-500/15 border border-lime-500/35 text-lime-400 text-[11px] font-bold px-2 py-1 rounded-xl inline-flex items-center gap-1">
-                        <iconify-icon icon="game-icons:battle-axe" width="13" height="13"></iconify-icon>
-                        <span>Скажена Сокира</span>
-                    </span>
-                ` : ""}
-            `;
+            const orcItem = document.getElementById("rules-orc-item");
+            if (orcItem) {
+                orcItem.classList.toggle("hidden", !currentRoomData?.expansions?.dlc2);
+            }
 
-            renderBoardCards();
-            renderHistory(currentRoomData.history || []);
-        }
-
-        function renderBoardCards() {
             const playersMap = currentRoomData?.players || {};
             const entries = Object.entries(playersMap);
 
@@ -1511,14 +1673,13 @@
             emptyState.classList.add("hidden");
             emptyState.classList.remove("flex");
 
-            // Auto-sort by Level (desc), then Combat Strength (desc)
+            // Auto-sort by Level desc, then Combat Power desc
             entries.sort((a, b) => {
                 const lvlDiff = Number(b[1].level ?? 1) - Number(a[1].level ?? 1);
                 if (lvlDiff !== 0) return lvlDiff;
                 return getCombatPower(b[1]) - getCombatPower(a[1]);
             });
 
-            const winLvl = getWinLevel();
             boardGrid.innerHTML = "";
 
             entries.forEach(([id, p], idx) => {
@@ -1526,7 +1687,7 @@
                 const gear = Number(p.gear ?? 0);
                 const power = getCombatPower(p);
                 const wins = Number(p.wins ?? 0);
-                const isWinner = level >= winLvl;
+                const isWinner = level >= maxLvl;
                 const isMine = currentUser && p.ownerId === currentUser.uid;
                 const isOwnerHost = currentRoomData?.hostId && p.ownerId === currentRoomData.hostId;
                 const isUnclaimed = !p.ownerId;
@@ -1534,8 +1695,9 @@
                 const colorHex = getColorHex(p.color);
                 const gearStr = gear > 0 ? `+${gear}` : `${gear}`;
 
-                const racesArr = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
-                const classesArr = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
+                const racesArr = normalizeRaces(p);
+                const classesArr = normalizeClasses(p);
+                const curses = normalizeCurses(p);
 
                 const rcBadgesHtml = [
                     ...racesArr.map(rn => {
@@ -1548,22 +1710,16 @@
                     })
                 ].join(`<span class="text-slate-600">•</span>`);
 
-                const genderIcon = p.gender === "F" ? "lucide:venus" : "lucide:mars";
-                const genderColor = p.gender === "F" ? "#f472b6" : "#38bdf8";
-                const curses = Array.isArray(p.curses) ? p.curses : [];
+                const genderSymbol = p.gender === "F" ? "♀" : "♂";
+                const genderColorClass = p.gender === "F" ? "text-pink-400" : "text-sky-400";
 
-                const cursesHtml = (p.sexChangePenalty || curses.length) ? `
+                const activeCursesList = CURSE_DEFS.filter(cd => curses[cd.key]);
+                const cursesHtml = activeCursesList.length ? `
                     <div class="flex flex-wrap gap-1.5 mt-2.5">
-                        ${p.sexChangePenalty ? `
-                            <span class="bg-pink-500/15 border border-pink-500/40 text-pink-300 text-[11px] font-extrabold px-2 py-0.5 rounded-lg inline-flex items-center gap-1">
-                                <iconify-icon icon="lucide:venus-and-mars" width="12" height="12"></iconify-icon>
-                                <span>-5 бій</span>
-                            </span>
-                        ` : ""}
-                        ${curses.map(c => `
-                            <span class="bg-purple-500/15 border border-purple-500/40 text-purple-200 text-[11px] font-extrabold px-2 py-0.5 rounded-lg inline-flex items-center gap-1">
-                                <iconify-icon icon="${escapeHtml(c.icon || "game-icons:skull-crossed-bones")}" width="13" height="13" style="color:${escapeHtml(c.color || "#c084fc")};"></iconify-icon>
-                                <span>${escapeHtml(c.title)}</span>
+                        ${activeCursesList.map(cd => `
+                            <span class="${cd.badgeClass} border text-[11px] font-extrabold px-2 py-0.5 rounded-lg inline-flex items-center gap-1">
+                                <iconify-icon icon="${cd.icon}" width="13" height="13" style="color:${cd.color};"></iconify-icon>
+                                <span>${escapeHtml(cd.short)}</span>
                             </span>
                         `).join("")}
                     </div>
@@ -1571,12 +1727,11 @@
 
                 const card = document.createElement("article");
                 card.dataset.charId = id;
-                card.className = `rpg-card border border-l-[5px] rounded-3xl p-4 shadow-xl transition-all cursor-pointer hover:bg-[#172034] active:scale-[0.99] ${isWinner ? "winner-card" : ""}`;
+                card.className = `rpg-card border border-l-[5px] rounded-3xl p-4 shadow-xl transition-colors cursor-pointer hover:bg-[#172138] active:scale-[0.99] ${isWinner ? "winner-card" : ""}`;
                 card.style.borderLeftColor = colorHex;
 
                 card.innerHTML = `
                     <div class="flex items-start justify-between gap-3">
-                        <!-- Left: Avatar + Name + Meta -->
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="relative shrink-0">
                                 ${renderAvatarBadge(p.avatar, colorHex, 48, 26)}
@@ -1585,10 +1740,10 @@
                             <div class="min-w-0">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <h3 class="text-lg font-black truncate text-slate-100">${escapeHtml(p.name)}</h3>
-                                    <iconify-icon icon="${genderIcon}" width="15" height="15" style="color:${genderColor};"></iconify-icon>
-                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[11px] font-black px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5"><iconify-icon icon="lucide:crown" width="11" height="11"></iconify-icon>${wins}</span>` : ""}
+                                    <span class="font-black text-sm leading-none ${genderColorClass}">${genderSymbol}</span>
+                                    ${wins > 0 ? `<span class="bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[11px] font-black px-1.5 py-0.5 rounded-full inline-flex items-center gap-0.5"><i data-lucide="crown" class="w-3 h-3"></i>${wins}</span>` : ""}
                                     ${isMine ? `<span class="bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-black px-2 py-0.5 rounded-full">ТИ</span>` : ""}
-                                    ${isOwnerHost && !isMine ? `<span class="text-amber-400" title="Хост"><iconify-icon icon="lucide:crown" width="13" height="13"></iconify-icon></span>` : ""}
+                                    ${isOwnerHost && !isMine ? `<span class="text-amber-400" title="Хост"><i data-lucide="crown" class="w-3.5 h-3.5"></i></span>` : ""}
                                 </div>
                                 <div class="flex items-center gap-1.5 flex-wrap mt-1">
                                     ${rcBadgesHtml}
@@ -1596,28 +1751,26 @@
                             </div>
                         </div>
 
-                        <!-- Right: Big Combat Power -->
                         <div class="rpg-surface border rounded-2xl px-3 py-1.5 text-center min-w-[68px] shrink-0">
                             <div class="text-[9px] font-bold uppercase tracking-widest text-slate-400">Сила</div>
                             <div class="text-3xl font-black text-amber-400 tabular-nums leading-none mt-0.5">${power}</div>
                         </div>
                     </div>
 
-                    <!-- Stats Strip -->
                     <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs font-bold">
                         <div class="flex items-center gap-3">
-                            <span class="text-slate-400">Рівень: <strong class="text-slate-100 text-sm">${level}</strong><span class="text-slate-500">/${winLvl}</span></span>
+                            <span class="text-slate-400">Рівень: <strong class="text-slate-100 text-sm">${level}</strong><span class="text-slate-500">/${maxLvl}</span></span>
                             <span class="text-slate-400">Шмотки: <strong class="text-slate-100 text-sm">${gearStr}</strong></span>
                         </div>
 
                         ${isUnclaimed ? `
                             <button type="button" data-action="claim-char" data-id="${id}" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1 rounded-xl text-xs transition active:scale-95 cursor-pointer flex items-center gap-1">
-                                <iconify-icon icon="lucide:user-check" width="13" height="13"></iconify-icon>
+                                <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
                                 <span>Це я</span>
                             </button>
                         ` : `
                             <span class="text-[11px] font-semibold ${editable ? "text-amber-400/90" : "text-slate-500"} inline-flex items-center gap-1">
-                                <iconify-icon icon="${editable ? "lucide:sliders-horizontal" : "lucide:lock"}" width="12" height="12"></iconify-icon>
+                                <i data-lucide="${editable ? "sliders-horizontal" : "lock"}" class="w-3.5 h-3.5"></i>
                                 <span>${editable ? "Редагувати" : "Чужий"}</span>
                             </span>
                         `}
@@ -1628,6 +1781,11 @@
 
                 boardGrid.appendChild(card);
             });
+
+            // Scoped ONLY to boardGrid so header & bottom bar NEVER blink!
+            if (window.lucide) {
+                window.lucide.createIcons({ root: boardGrid });
+            }
         }
 
         function renderHistory(history) {
@@ -1644,7 +1802,7 @@
             `).join("");
         }
 
-        // --- Single Character Editor Modal ---
+        // --- Single-Character Editor Modal ---
         function openEditorModal(pid) {
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
@@ -1665,11 +1823,12 @@
                 return;
             }
 
-            const winLvl = getWinLevel();
+            const maxLvl = getMaxLevel();
             const level = Number(p.level ?? 1);
             const gear = Number(p.gear ?? 0);
             const power = getCombatPower(p);
             const colorHex = getColorHex(p.color);
+            const curses = normalizeCurses(p);
 
             document.getElementById("ed-avatar-wrap").innerHTML = renderAvatarBadge(p.avatar, colorHex, 44, 24);
             document.getElementById("ed-name-title").textContent = p.name;
@@ -1677,46 +1836,35 @@
             document.getElementById("ed-lvl-val").textContent = String(level);
             document.getElementById("ed-gear-val").textContent = gear > 0 ? `+${gear}` : String(gear);
             document.getElementById("ed-lvl-minus").disabled = level <= 1;
-            document.getElementById("ed-lvl-plus").disabled = level >= winLvl;
+            document.getElementById("ed-lvl-plus").disabled = level >= maxLvl;
 
             // Gender Button
             const isF = p.gender === "F";
             const genderBtn = document.getElementById("ed-gender-btn");
             genderBtn.innerHTML = `
-                <iconify-icon icon="${isF ? "lucide:venus" : "lucide:mars"}" width="15" height="15" style="color:${isF ? "#f472b6" : "#38bdf8"};"></iconify-icon>
-                <span>${isF ? "Жіноча" : "Чоловіча"}</span>
+                <span class="font-black text-sm ${isF ? "text-pink-400" : "text-sky-400"}">${isF ? "♀" : "♂"}</span>
+                <span>${isF ? "Жінка" : "Чоловік"}</span>
             `;
 
-            // Active Curses & Penalty
-            const cursesListEl = document.getElementById("ed-curses-list");
-            const curses = Array.isArray(p.curses) ? p.curses : [];
-            if (!p.sexChangePenalty && !curses.length) {
-                cursesListEl.innerHTML = `<span class="text-xs text-slate-500">Немає активних проклять</span>`;
-            } else {
-                cursesListEl.innerHTML = `
-                    ${p.sexChangePenalty ? `
-                        <button type="button" data-ed-action="clear-penalty" class="bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/40 text-pink-300 text-xs font-bold px-2.5 py-1 rounded-xl flex items-center gap-1.5 cursor-pointer">
-                            <iconify-icon icon="lucide:venus-and-mars" width="13" height="13"></iconify-icon>
-                            <span>-5 за зміну статі</span>
-                            <iconify-icon icon="lucide:x" width="12" height="12"></iconify-icon>
-                        </button>
-                    ` : ""}
-                    ${curses.map(c => `
-                        <button type="button" data-ed-action="remove-curse" data-curse-id="${escapeHtml(c.id)}" class="bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/40 text-purple-200 text-xs font-bold px-2.5 py-1 rounded-xl flex items-center gap-1.5 cursor-pointer">
-                            <iconify-icon icon="${escapeHtml(c.icon)}" width="13" height="13" style="color:${escapeHtml(c.color || "#c084fc")};"></iconify-icon>
-                            <span>${escapeHtml(c.title)}</span>
-                            <iconify-icon icon="lucide:x" width="12" height="12"></iconify-icon>
-                        </button>
-                    `).join("")}
+            // 3 Curse Toggles
+            const cursesTogglesEl = document.getElementById("ed-curses-toggles");
+            cursesTogglesEl.innerHTML = CURSE_DEFS.map(cd => {
+                const active = curses[cd.key];
+                return `
+                    <button type="button" data-ed-curse="${cd.key}" class="p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-2 ${
+                        active ? cd.badgeClass : "bg-[#131a2a] border-slate-700/80 text-slate-400 hover:border-slate-500"
+                    }">
+                        <iconify-icon icon="${cd.icon}" width="18" height="18" style="color:${active ? cd.color : "#64748b"};"></iconify-icon>
+                        <span class="text-xs font-bold leading-tight">${escapeHtml(cd.title)}</span>
+                    </button>
                 `;
-            }
+            }).join("");
 
             // Races
             const halfBreed = Boolean(p.halfBreed);
-            const selectedRaces = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
+            const selectedRaces = normalizeRaces(p);
             document.getElementById("ed-halfbreed-toggle").checked = halfBreed;
-            const racesEl = document.getElementById("ed-races-list");
-            racesEl.innerHTML = getAvailableRaces().map(r => {
+            document.getElementById("ed-races-list").innerHTML = getAvailableRaces().map(r => {
                 const active = selectedRaces.includes(r.name);
                 return `
                     <button type="button" data-ed-race="${escapeHtml(r.name)}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
@@ -1730,10 +1878,9 @@
 
             // Classes
             const superMunchkin = Boolean(p.superMunchkin);
-            const selectedClasses = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
+            const selectedClasses = normalizeClasses(p);
             document.getElementById("ed-supermunchkin-toggle").checked = superMunchkin;
-            const classesEl = document.getElementById("ed-classes-list");
-            classesEl.innerHTML = CLASSES.map(c => {
+            document.getElementById("ed-classes-list").innerHTML = CLASSES.map(c => {
                 const active = selectedClasses.includes(c.name);
                 return `
                     <button type="button" data-ed-class="${escapeHtml(c.name)}" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
@@ -1772,7 +1919,7 @@
             }
         }
 
-        // --- 2-Step Curse Modal ---
+        // --- 2-Step Curse Modal (Strictly 3 Curses) ---
         function openCurseFlow() {
             const playersMap = currentRoomData?.players || {};
             const entries = Object.entries(playersMap);
@@ -1798,10 +1945,14 @@
                                 <div class="text-xs text-slate-400">Рівень ${p.level ?? 1} • Сила ${getCombatPower(p)}</div>
                             </div>
                         </div>
-                        <iconify-icon icon="lucide:chevron-right" width="18" height="18" class="text-slate-500"></iconify-icon>
+                        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-500"></i>
                     </button>
                 `;
             }).join("");
+
+            if (window.lucide) {
+                window.lucide.createIcons({ root: step1 });
+            }
 
             curseFlowModal.classList.remove("hidden");
         }
@@ -1810,59 +1961,60 @@
             const p = currentRoomData?.players?.[pid];
             if (!p) return;
             curseTargetId = pid;
+            const curses = normalizeCurses(p);
+
             document.getElementById("curse-flow-title").innerHTML = `<iconify-icon icon="game-icons:skull-crossed-bones" width="22" height="22"></iconify-icon><span>Проклясти: ${escapeHtml(p.name)}</span>`;
             document.getElementById("curse-step-1").classList.add("hidden");
             document.getElementById("curse-step-2").classList.remove("hidden");
+
+            const optionsEl = document.getElementById("curse-step-2-options");
+            optionsEl.innerHTML = CURSE_DEFS.map(cd => {
+                const isActive = curses[cd.key];
+                return `
+                    <button type="button" data-curse-key="${cd.key}" class="w-full text-left rpg-surface hover:border-fuchsia-400/60 border rounded-2xl p-3.5 transition active:scale-[0.98] cursor-pointer flex items-center justify-between gap-3 ${isActive ? "border-fuchsia-500/60" : ""}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl bg-slate-800/80 border border-slate-700 flex items-center justify-center shrink-0">
+                                <iconify-icon icon="${cd.icon}" width="22" height="22" style="color:${cd.color};"></iconify-icon>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-extrabold text-sm text-slate-100">${escapeHtml(cd.title)}</div>
+                                <div class="text-xs text-slate-400">${escapeHtml(cd.desc)}</div>
+                            </div>
+                        </div>
+                        <span class="text-[10px] font-black uppercase px-2 py-1 rounded-lg shrink-0 ${isActive ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" : "bg-slate-800 text-slate-400"}">
+                            ${isActive ? "Зняти" : "Накласти"}
+                        </span>
+                    </button>
+                `;
+            }).join("");
         }
 
-        function applyCurse(type) {
-            const target = currentRoomData?.players?.[curseTargetId];
+        function toggleCurseOnPlayer(pid, curseKey, fromSelfEditor = false) {
+            const target = currentRoomData?.players?.[pid];
             if (!target) return;
-            const actor = getMyDisplayName();
-            const existingCurses = Array.isArray(target.curses) ? target.curses : [];
+            const curseDef = CURSE_DEFS.find(c => c.key === curseKey);
+            if (!curseDef) return;
 
-            if (type === "sex-change") {
-                const nextGender = target.gender === "F" ? "M" : "F";
-                updateRoom(
-                    {
-                        [`players.${curseTargetId}.gender`]: nextGender,
-                        [`players.${curseTargetId}.sexChangePenalty`]: true
-                    },
-                    `${actor} кинув(ла) «Зміну статі» на ${target.name} (-5 на бій)`
-                );
-                showToast(`Зміна статі на ${target.name}!`);
-            } else if (type === "chicken" || type === "mirror") {
-                const meta = type === "chicken"
-                    ? { id: "chicken", icon: "game-icons:rooster", color: "#facc15", title: "Курка на голові" }
-                    : { id: "mirror", icon: "game-icons:shattered-glass", color: "#22d3ee", title: "Зле дзеркало" };
-                const hasIt = existingCurses.some(c => c.id === meta.id);
-                const next = hasIt ? existingCurses.filter(c => c.id !== meta.id) : [...existingCurses, meta];
-                updateRoom(
-                    { [`players.${curseTargetId}.curses`]: next },
-                    hasIt
-                        ? `${actor} зняв(ла) «${meta.title}» з ${target.name}`
-                        : `${actor} наклав(ла) «${meta.title}» на ${target.name}`
-                );
-                showToast(hasIt ? `Знято: ${meta.title}` : `Накладено: ${meta.title}`);
-            } else if (type === "lose-level") {
-                const cur = Number(target.level ?? 1);
-                const next = Math.max(1, cur - 1);
-                updateRoom(
-                    { [`players.${curseTargetId}.level`]: next },
-                    `${actor} скинув(ла) рівень ${target.name} (став ${next})`
-                );
-                showToast(`${target.name}: -1 рівень`);
-            } else if (type === "lose-gear") {
-                const cur = Number(target.gear ?? 0);
-                const next = cur - 1;
-                updateRoom(
-                    { [`players.${curseTargetId}.gear`]: next },
-                    `${actor} забрав(ла) шмотку у ${target.name} (шмотки: ${next > 0 ? "+" + next : next})`
-                );
-                showToast(`${target.name}: -1 шмотка`);
+            const curses = normalizeCurses(target);
+            const nextVal = !curses[curseKey];
+            const nextCurses = { ...curses, [curseKey]: nextVal };
+            const actor = getMyDisplayName();
+
+            const patch = {
+                [`players.${pid}.curses`]: nextCurses,
+                [`players.${pid}.sexChangePenalty`]: nextCurses.sexChange
+            };
+
+            if (curseKey === "sexChange" && nextVal) {
+                patch[`players.${pid}.gender`] = target.gender === "F" ? "M" : "F";
             }
 
-            curseFlowModal.classList.add("hidden");
+            const logText = nextVal
+                ? (fromSelfEditor ? `${target.name} отримав(ла) «${curseDef.title}»` : `${actor} наклав(ла) «${curseDef.title}» на ${target.name}`)
+                : `${fromSelfEditor ? target.name : actor} зняв(ла) «${curseDef.title}» з ${target.name}`;
+
+            updateRoom(patch, logText);
+            showToast(nextVal ? `Накладено: ${curseDef.title}` : `Знято: ${curseDef.title}`);
         }
 
         // --- Confirm Modal ---
@@ -1916,11 +2068,11 @@
         document.getElementById("ed-lvl-plus").addEventListener("click", () => {
             const p = currentRoomData?.players?.[editingCharId];
             if (!p) return;
-            const winLvl = getWinLevel();
-            const next = Math.min(winLvl, Number(p.level ?? 1) + 1);
-            const winNote = next === winLvl ? " — ПЕРЕМОГА!" : "";
+            const maxLvl = getMaxLevel();
+            const next = Math.min(maxLvl, Number(p.level ?? 1) + 1);
+            const winNote = next === maxLvl ? " — ПЕРЕМОГА!" : "";
             updateRoom({ [`players.${editingCharId}.level`]: next }, `${p.name}: рівень +1 (став ${next})${winNote}`);
-            if (next === winLvl) showToast(`${p.name} досяг(ла) ${winLvl} рівня!`);
+            if (next === maxLvl) showToast(`${p.name} досяг(ла) ${maxLvl} рівня!`);
         });
 
         document.getElementById("ed-gear-minus").addEventListener("click", () => {
@@ -1943,29 +2095,21 @@
             const nextGender = p.gender === "F" ? "M" : "F";
             updateRoom(
                 { [`players.${editingCharId}.gender`]: nextGender },
-                `${p.name} змінив(ла) стать на ${nextGender === "F" ? "Жіночу" : "Чоловічу"}`
+                `${p.name} змінив(ла) стать на ${nextGender === "F" ? "Жінку" : "Чоловіка"}`
             );
         });
 
-        document.getElementById("ed-curses-list").addEventListener("click", (e) => {
-            const btn = e.target.closest("button[data-ed-action]");
-            if (!btn) return;
-            const p = currentRoomData?.players?.[editingCharId];
-            if (!p) return;
-            if (btn.dataset.edAction === "clear-penalty") {
-                updateRoom({ [`players.${editingCharId}.sexChangePenalty`]: false }, `${p.name} зняв(ла) штраф -5`);
-            } else if (btn.dataset.edAction === "remove-curse") {
-                const cid = btn.dataset.curseId;
-                const next = (p.curses || []).filter(c => c.id !== cid);
-                updateRoom({ [`players.${editingCharId}.curses`]: next }, `${p.name} зняв(ла) прокляття`);
-            }
+        document.getElementById("ed-curses-toggles").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-ed-curse]");
+            if (!btn || !editingCharId) return;
+            toggleCurseOnPlayer(editingCharId, btn.dataset.edCurse, true);
         });
 
         document.getElementById("ed-halfbreed-toggle").addEventListener("change", (e) => {
             const p = currentRoomData?.players?.[editingCharId];
             if (!p) return;
             const checked = e.target.checked;
-            const races = Array.isArray(p.races) && p.races.length ? p.races : ["Людина"];
+            const races = normalizeRaces(p);
             updateRoom({
                 [`players.${editingCharId}.halfBreed`]: checked,
                 [`players.${editingCharId}.races`]: checked ? races : [races[0]]
@@ -1976,7 +2120,7 @@
             const p = currentRoomData?.players?.[editingCharId];
             if (!p) return;
             const checked = e.target.checked;
-            const classes = Array.isArray(p.classes) && p.classes.length ? p.classes : ["Без класу"];
+            const classes = normalizeClasses(p);
             updateRoom({
                 [`players.${editingCharId}.superMunchkin`]: checked,
                 [`players.${editingCharId}.classes`]: checked ? classes : [classes[0]]
@@ -1989,7 +2133,7 @@
             const p = currentRoomData?.players?.[editingCharId];
             if (!p) return;
             const raceName = btn.dataset.edRace;
-            let races = Array.isArray(p.races) && p.races.length ? [...p.races] : ["Людина"];
+            let races = [...normalizeRaces(p)];
             if (p.halfBreed) {
                 if (races.includes(raceName)) {
                     if (races.length > 1) races = races.filter(r => r !== raceName);
@@ -2009,7 +2153,7 @@
             const p = currentRoomData?.players?.[editingCharId];
             if (!p) return;
             const clsName = btn.dataset.edClass;
-            let classes = Array.isArray(p.classes) && p.classes.length ? [...p.classes] : ["Без класу"];
+            let classes = [...normalizeClasses(p)];
             if (p.superMunchkin && clsName !== "Без класу") {
                 classes = classes.filter(c => c !== "Без класу");
                 if (classes.includes(clsName)) {
@@ -2093,8 +2237,7 @@
                         gear: 0,
                         wins: 0,
                         gender: "M",
-                        sexChangePenalty: false,
-                        curses: [],
+                        curses: { sexChange: false, chicken: false, mirror: false },
                         halfBreed: false,
                         races: ["Людина"],
                         superMunchkin: false,
@@ -2107,7 +2250,7 @@
             createCharModal.classList.add("hidden");
         });
 
-        // Curse Flow Modal
+        // Curse Flow Modal Listeners
         document.getElementById("open-curse-flow-btn").addEventListener("click", openCurseFlow);
         document.getElementById("close-curse-flow-btn").addEventListener("click", () => curseFlowModal.classList.add("hidden"));
         curseFlowModal.addEventListener("click", (e) => { if (e.target === curseFlowModal) curseFlowModal.classList.add("hidden"); });
@@ -2116,8 +2259,11 @@
             if (btn) selectCurseTarget(btn.dataset.curseTarget);
         });
         document.getElementById("curse-back-btn").addEventListener("click", openCurseFlow);
-        document.querySelectorAll(".curse-option-btn").forEach(btn => {
-            btn.addEventListener("click", () => applyCurse(btn.dataset.curse));
+        document.getElementById("curse-step-2-options").addEventListener("click", (e) => {
+            const btn = e.target.closest("button[data-curse-key]");
+            if (!btn || !curseTargetId) return;
+            toggleCurseOnPlayer(curseTargetId, btn.dataset.curseKey, false);
+            curseFlowModal.classList.add("hidden");
         });
 
         // QR Modal
@@ -2152,23 +2298,23 @@
         document.getElementById("close-online-btn").addEventListener("click", () => onlineModal.classList.add("hidden"));
         onlineModal.addEventListener("click", (e) => { if (e.target === onlineModal) onlineModal.classList.add("hidden"); });
 
-        // Rules Modal
+        // Rules Modal (2 Tabs: Послідовність ходу / Золоті правила)
         function switchRulesTab(tab) {
-            const isBase = tab === "base";
-            document.getElementById("tab-base-content").classList.toggle("hidden", !isBase);
-            document.getElementById("tab-dlc-content").classList.toggle("hidden", isBase);
-            document.getElementById("tab-base-btn").className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${isBase ? "bg-amber-500 text-slate-950" : "text-slate-400"}`;
-            document.getElementById("tab-dlc-btn").className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${!isBase ? "bg-amber-500 text-slate-950" : "text-slate-400"}`;
+            const isFlow = tab === "flow";
+            document.getElementById("tab-flow-content").classList.toggle("hidden", !isFlow);
+            document.getElementById("tab-golden-content").classList.toggle("hidden", isFlow);
+            document.getElementById("tab-flow-btn").className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${isFlow ? "bg-amber-500 text-slate-950" : "text-slate-400"}`;
+            document.getElementById("tab-golden-btn").className = `py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center justify-center gap-1.5 ${!isFlow ? "bg-amber-500 text-slate-950" : "text-slate-400"}`;
         }
         document.getElementById("open-rules-btn").addEventListener("click", () => {
-            switchRulesTab("base");
+            switchRulesTab("flow");
             rulesModal.classList.remove("hidden");
         });
         document.getElementById("close-rules-btn").addEventListener("click", () => rulesModal.classList.add("hidden"));
         document.getElementById("ok-rules-btn").addEventListener("click", () => rulesModal.classList.add("hidden"));
         rulesModal.addEventListener("click", (e) => { if (e.target === rulesModal) rulesModal.classList.add("hidden"); });
-        document.getElementById("tab-base-btn").addEventListener("click", () => switchRulesTab("base"));
-        document.getElementById("tab-dlc-btn").addEventListener("click", () => switchRulesTab("dlc"));
+        document.getElementById("tab-flow-btn").addEventListener("click", () => switchRulesTab("flow"));
+        document.getElementById("tab-golden-btn").addEventListener("click", () => switchRulesTab("golden"));
 
         // Log Drawer
         function openLogDrawer() {
@@ -2190,7 +2336,7 @@
             if (!isHost()) return;
             openConfirmModal(
                 "Нова гра?",
-                `Гравцям із ${getWinLevel()} рівнем додасться +1 перемога. Усі рівні скинуться до 1, шмотки до 0, а прокляття знімуться.`,
+                `Гравцям із ${getMaxLevel()} рівнем додасться +1 перемога. Усі рівні скинуться до 1, шмотки до 0, а прокляття знімуться.`,
                 "Почати нову гру",
                 triggerNewGame
             );
