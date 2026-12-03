@@ -1,0 +1,105 @@
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+}
+
+.icon-glow-amber {
+  filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.55));
+}
+
+.win-btn {
+  color: #94a3b8;
+}
+.win-btn.active {
+  background: #f59e0b;
+  color: #020617;
+}
+
+.rules-tab {
+  color: #94a3b8;
+}
+.rules-tab.active {
+  background: #1e293b;
+  color: #ffffff;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal-card {
+  background: #111827;
+  border: 1px solid rgba(51, 65, 85, 0.85);
+  border-radius: 1.5rem;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.65);
+}
+
+.avatar-btn {
+  aspect-ratio: 1 / 1;
+  border-radius: 0.75rem;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  transition: all 0.15s ease;
+}
+.avatar-btn.selected {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.color-dot {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  transition: transform 0.15s ease;
+}
+.color-dot.selected {
+  border-color: #ffffff;
+  transform: scale(1.12);
+}
+
+.chip-btn {
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.75rem;
+  border: 1px solid #1e293b;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.15s ease;
+}
+.chip-btn.active {
+  border-color: #f59e0b;
+  background: rgba(245, 158, 11, 0.15);
+  color: #fde68a;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast-item {
+  animation: toastIn 0.2s ease-out forwards;
+}
