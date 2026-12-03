@@ -522,4 +522,331 @@ function renderEditor() {
   const activeClasses = (c.classes || []).map(normalizeClass);
   $("ed-classes-grid").innerHTML = CLASSES.map((cl) => `
     <button data-class="${cl.id}" class="chip-btn ${activeClasses.includes(cl.id) ? "active" : ""}">
-      <iconify-icon icon="
+      <iconify-icon icon="${cl.icon}" class="text-base ${cl.color}"></iconify-icon> ${cl.id}
+    </button>
+  `).join("");
+  $("ed-classes-grid").querySelectorAll(".chip-btn").forEach((b) => {
+    b.addEventListener("click", () => toggleClass(b.dataset.class));
+  });
+
+  // Curses
+  $("ed-curse-chicken").className = `py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.chicken ? "bg-amber-500/20 border-amber-500 text-amber-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
+  $("ed-curse-mirror").className = `py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.mirror ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
+
+  // Avatars & Colors
+  $("ed-avatars-grid").innerHTML = AVATARS.map((av) => `
+    <button data-av="${av}" class="avatar-btn ${c.avatar === av ? "selected" : ""}">
+      <iconify-icon icon="${av}" class="text-xl"></iconify-icon>
+    </button>
+  `).join("");
+  $("ed-avatars-grid").querySelectorAll(".avatar-btn").forEach((b) => {
+    b.addEventListener("click", () => updateChar(editingCharId, { avatar: b.dataset.av }));
+  });
+
+  $("ed-colors-grid").innerHTML = COLORS.map((col) => `
+    <button data-col="${col}" class="color-dot ${c.color === col ? "selected" : ""}" style="background:${col}"></button>
+  `).join("");
+  $("ed-colors-grid").querySelectorAll(".color-dot").forEach((b) => {
+    b.addEventListener("click", () => updateChar(editingCharId, { color: b.dataset.col }));
+  });
+
+  // Host Controls
+  if (isHost()) {
+    $("ed-host-controls").classList.remove("hidden");
+    const online = getOnlineClients();
+    $("ed-reassign-select").innerHTML = online.map((uid) => `
+      <option value="${uid}" ${c.ownerId === uid ? "selected" : ""}>${getClientDisplayName(uid)}${uid === myClientId ? " (Ти)" : ""}</option>
+    `).join("");
+  } else {
+    $("ed-host-controls").classList.add("hidden");
+  }
+
+  lucide.createIcons({ root: $("modal-editor") });
+}
+
+async function updateChar(cid, patch, historyMsg = null) {
+  const chars = roomData.characters.map((c) => c.id === cid ? { ...c, ...patch } : c);
+  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars });
+  if (historyMsg) pushHistory(historyMsg);
+}
+
+async function toggleRace(raceId) {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  let races = (c.races || ["Людина"]).map(normalizeRace);
+  if (c.halfBreed) {
+    if (races.includes(raceId)) races = races.filter((r) => r !== raceId);
+    else if (races.length < 2) races.push(raceId);
+    else races = [races[1], raceId];
+    if (!races.length) races = ["Людина"];
+  } else {
+    races = [raceId];
+  }
+  await updateChar(editingCharId, { races });
+}
+
+async function toggleClass(classId) {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  let classes = (c.classes || []).map(normalizeClass);
+  if (classes.includes(classId)) {
+    classes = classes.filter((x) => x !== classId);
+  } else if (c.superMunchkin) {
+    if (classes.length < 2) classes.push(classId);
+    else classes = [classes[1], classId];
+  } else {
+    classes = [classId];
+  }
+  await updateChar(editingCharId, { classes });
+}
+
+$("ed-lvl-plus").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  const max = roomData.winLevel || 10;
+  if (c.level < max) updateChar(editingCharId, { level: c.level + 1 }, `${c.name} підняв рівень до ${c.level + 1}`);
+});
+$("ed-lvl-minus").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  if (c.level > 1) updateChar(editingCharId, { level: c.level - 1 }, `${c.name} втратив рівень (${c.level - 1})`);
+});
+$("ed-gear-plus").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  updateChar(editingCharId, { gear: c.gear + 1 });
+});
+$("ed-gear-minus").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  updateChar(editingCharId, { gear: c.gear - 1 });
+});
+$("ed-sex-m").addEventListener("click", () => updateChar(editingCharId, { sex: "m" }));
+$("ed-sex-f").addEventListener("click", () => updateChar(editingCharId, { sex: "f" }));
+$("ed-halfbreed").addEventListener("change", (e) => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  const races = !e.target.checked && c.races?.length > 1 ? [c.races[0]] : c.races;
+  updateChar(editingCharId, { halfBreed: e.target.checked, races });
+});
+$("ed-supermunchkin").addEventListener("change", (e) => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  const classes = !e.target.checked && c.classes?.length > 1 ? [c.classes[0]] : c.classes;
+  updateChar(editingCharId, { superMunchkin: e.target.checked, classes });
+});
+$("ed-curse-chicken").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  updateChar(editingCharId, { curses: { ...c.curses, chicken: !c.curses?.chicken } });
+});
+$("ed-curse-mirror").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  updateChar(editingCharId, { curses: { ...c.curses, mirror: !c.curses?.mirror } });
+});
+$("ed-name-save").addEventListener("click", () => {
+  const val = $("ed-name-input").value.trim();
+  if (val) {
+    updateChar(editingCharId, { name: val });
+    showToast("Ім'я збережено", "success");
+  }
+});
+$("ed-unbind-btn").addEventListener("click", () => {
+  updateChar(editingCharId, { ownerId: null });
+  showToast("Власника відв'язано", "info");
+});
+$("ed-reassign-btn").addEventListener("click", () => {
+  const newOwner = $("ed-reassign-select").value;
+  if (newOwner) {
+    updateChar(editingCharId, { ownerId: newOwner });
+    showToast("Власника перепризначено", "success");
+  }
+});
+$("ed-delete-btn").addEventListener("click", async () => {
+  const chars = roomData.characters.filter((c) => c.id !== editingCharId);
+  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars });
+  $("modal-editor").classList.add("hidden");
+  editingCharId = null;
+});
+
+// --- NEW CHARACTER MODAL ---
+$("btn-add-char").addEventListener("click", () => {
+  $("new-char-name").value = "";
+  newCharAvatar = AVATARS[Math.floor(Math.random() * AVATARS.length)];
+  newCharColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+  renderNewCharPickers();
+  $("modal-new-char").classList.remove("hidden");
+});
+
+function renderNewCharPickers() {
+  $("new-avatars-grid").innerHTML = AVATARS.map((av) => `
+    <button data-av="${av}" class="avatar-btn ${newCharAvatar === av ? "selected" : ""}">
+      <iconify-icon icon="${av}" class="text-xl"></iconify-icon>
+    </button>
+  `).join("");
+  $("new-avatars-grid").querySelectorAll(".avatar-btn").forEach((b) => {
+    b.addEventListener("click", () => { newCharAvatar = b.dataset.av; renderNewCharPickers(); });
+  });
+
+  $("new-colors-grid").innerHTML = COLORS.map((col) => `
+    <button data-col="${col}" class="color-dot ${newCharColor === col ? "selected" : ""}" style="background:${col}"></button>
+  `).join("");
+  $("new-colors-grid").querySelectorAll(".color-dot").forEach((b) => {
+    b.addEventListener("click", () => { newCharColor = b.dataset.col; renderNewCharPickers(); });
+  });
+}
+
+$("btn-save-new-char").addEventListener("click", async () => {
+  const name = $("new-char-name").value.trim();
+  if (!name) return showToast("Введи ім'я персонажа", "warn");
+  const hasOwn = roomData.characters.some((c) => c.ownerId === myClientId);
+  const newChar = {
+    id: "c_" + Date.now(),
+    name,
+    ownerId: hasOwn ? null : myClientId,
+    level: 1,
+    gear: 0,
+    sex: "m",
+    races: ["Людина"],
+    halfBreed: false,
+    classes: [],
+    superMunchkin: false,
+    curses: { chicken: false, mirror: false },
+    avatar: newCharAvatar,
+    color: newCharColor
+  };
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    characters: [...(roomData.characters || []), newChar]
+  });
+  pushHistory(`Додано персонажа ${name}`);
+  $("modal-new-char").classList.add("hidden");
+});
+
+// --- CURSE MODAL ---
+$("btn-open-curse").addEventListener("click", () => {
+  curseTargetId = null;
+  $("curse-modal-title").textContent = "Кого проклинаємо?";
+  $("curse-step-1").classList.remove("hidden");
+  $("curse-step-2").classList.add("hidden");
+
+  $("curse-step-1").innerHTML = (roomData.characters || []).map((c) => `
+    <button data-target="${c.id}" class="w-full p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 hover:border-fuchsia-500 flex items-center gap-3 transition">
+      <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color:${c.color}"></iconify-icon>
+      <span class="font-bold text-white text-sm">${c.name}</span>
+    </button>
+  `).join("");
+
+  $("curse-step-1").querySelectorAll("button").forEach((b) => {
+    b.addEventListener("click", () => {
+      curseTargetId = b.dataset.target;
+      const t = roomData.characters.find((x) => x.id === curseTargetId);
+      $("curse-modal-title").textContent = `Проклясти: ${t?.name}`;
+      $("curse-step-1").classList.add("hidden");
+      $("curse-step-2").classList.remove("hidden");
+    });
+  });
+
+  $("modal-curse").classList.remove("hidden");
+});
+
+$("curse-back-btn").addEventListener("click", () => {
+  $("curse-modal-title").textContent = "Кого проклинаємо?";
+  $("curse-step-1").classList.remove("hidden");
+  $("curse-step-2").classList.add("hidden");
+});
+
+document.querySelectorAll(".curse-choice-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const type = btn.dataset.curse;
+    const target = roomData.characters.find((x) => x.id === curseTargetId);
+    if (!target) return;
+    const actor = getClientDisplayName(myClientId);
+
+    if (type === "sex") {
+      await updateChar(curseTargetId, { sex: target.sex === "f" ? "m" : "f" }, `${actor} кинув Зміну статі на ${target.name}!`);
+    } else if (type === "chicken") {
+      await updateChar(curseTargetId, { curses: { ...target.curses, chicken: true } }, `${actor} посадив Курку на голову ${target.name}!`);
+    } else if (type === "mirror") {
+      await updateChar(curseTargetId, { curses: { ...target.curses, mirror: true } }, `${actor} кинув Зле дзеркало на ${target.name}!`);
+    }
+
+    $("modal-curse").classList.add("hidden");
+    showToast(`Прокляття накладено на ${target.name}!`, "warn");
+  });
+});
+
+// --- OTHER MODALS ---
+$("btn-online-list").addEventListener("click", () => {
+  const online = getOnlineClients();
+  $("online-users-list").innerHTML = online.map((uid) => {
+    const c = (roomData.characters || []).find((x) => x.ownerId === uid);
+    const isH = roomData.hostId === uid;
+    return `
+      <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0b0f19] border border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center">
+            <iconify-icon icon="${c?.avatar || "game-icons:person"}" class="text-lg" style="color:${c?.color || "#94a3b8"}"></iconify-icon>
+          </div>
+          <span class="text-sm font-bold text-white">${c ? c.name : "Гість"}${uid === myClientId ? " (Ти)" : ""}</span>
+        </div>
+        ${isH ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[10px] font-bold">Хост</span>` : ""}
+      </div>
+    `;
+  }).join("");
+  $("modal-online").classList.remove("hidden");
+});
+
+$("btn-room-qr").addEventListener("click", () => {
+  $("qr-room-code-text").textContent = currentRoomCode;
+  const box = $("qr-code-box");
+  box.innerHTML = "";
+  const link = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
+  new QRCode(box, { text: link, width: 180, height: 180 });
+  $("modal-qr").classList.remove("hidden");
+});
+
+$("btn-copy-link").addEventListener("click", () => {
+  const link = `${location.origin}${location.pathname}?room=${currentRoomCode}`;
+  navigator.clipboard.writeText(link);
+  showToast("Посилання скопійовано!", "success");
+});
+
+$("btn-rules").addEventListener("click", () => $("modal-rules").classList.remove("hidden"));
+$("tab-rules-turn").addEventListener("click", () => {
+  $("tab-rules-turn").classList.add("active");
+  $("tab-rules-gold").classList.remove("active");
+  $("rules-content-turn").classList.remove("hidden");
+  $("rules-content-gold").classList.add("hidden");
+});
+$("tab-rules-gold").addEventListener("click", () => {
+  $("tab-rules-gold").classList.add("active");
+  $("tab-rules-turn").classList.remove("active");
+  $("rules-content-gold").classList.remove("hidden");
+  $("rules-content-turn").classList.add("hidden");
+});
+
+$("btn-history").addEventListener("click", () => {
+  const hist = roomData.history || [];
+  $("history-list").innerHTML = hist.length
+    ? hist.map((h) => `<div class="p-2.5 rounded-xl bg-[#0b0f19] border border-slate-800 flex gap-2"><span class="text-slate-500 font-mono shrink-0">${h.time}</span><span class="text-slate-200">${h.text}</span></div>`).join("")
+    : `<div class="text-slate-500 text-center py-4">Хроніка поки порожня</div>`;
+  $("modal-history").classList.remove("hidden");
+});
+
+$("btn-reset-game").addEventListener("click", async () => {
+  if (!isHost()) return;
+  const resetChars = roomData.characters.map((c) => ({
+    ...c, level: 1, gear: 0, races: ["Людина"], halfBreed: false, classes: [], superMunchkin: false, curses: { chicken: false, mirror: false }
+  }));
+  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: resetChars });
+  pushHistory("Хост почав нову партію (усіх скинуто до 1 рівня)");
+  showToast("Нова партія розпочата!", "success");
+});
+
+$("btn-exit-room").addEventListener("click", () => $("modal-exit").classList.remove("hidden"));
+$("btn-exit-confirm").addEventListener("click", leaveRoomVoluntarily);
+
+// Close modals
+document.querySelectorAll(".modal-close").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    btn.closest(".modal-backdrop").classList.add("hidden");
+  });
+});
+document.querySelectorAll(".modal-backdrop").forEach((bd) => {
+  bd.addEventListener("click", (e) => {
+    if (e.target === bd) bd.classList.add("hidden");
+  });
+});
+
+initLobby();
