@@ -21,15 +21,6 @@ const HOST_OFFLINE_TIMEOUT_MS = 90000;
 const PRESENCE_INTERVAL_MS = 20000;
 const BATTLE_WIN_TIMER_MS = 15000;
 
-const D6_ICONS = {
-  1: "game-icons:dice-six-faces-one",
-  2: "game-icons:dice-six-faces-two",
-  3: "game-icons:dice-six-faces-three",
-  4: "game-icons:dice-six-faces-four",
-  5: "game-icons:dice-six-faces-five",
-  6: "game-icons:dice-six-faces-6"
-};
-
 const RACES = [
   { id: "Людина", icon: "game-icons:person", color: "text-slate-300" },
   { id: "Ельф", icon: "game-icons:elf-ear", color: "text-emerald-400" },
@@ -84,7 +75,6 @@ let editingCharId = null;
 let curseTargetId = null;
 let lastSeenDethronedKey = "";
 let lastSeenInviteKey = "";
-let lastSeenDiceKey = "";
 let battleWinInProgress = false;
 
 let selectedWinLevel = 10;
@@ -95,6 +85,10 @@ let deferredPrompt = null;
 
 // --- HELPERS ---
 const $ = (id) => document.getElementById(id);
+
+function hasExp2() {
+  return !!roomData?.expansions?.exp2;
+}
 
 function nowSynced() {
   return Date.now() + serverTimeOffsetMs;
@@ -223,7 +217,7 @@ $("win-20-btn").addEventListener("click", () => {
 });
 
 $("btn-create-room").addEventListener("click", async () => {
-  const name = $("host-char-name").value.trim() || "Хост";
+  const name = $("host-char-name").value.trim() || "Правитель";
   const code = genRoomCode();
   const exp2 = $("exp-2-check").checked;
 
@@ -254,7 +248,6 @@ $("btn-create-room").addEventListener("click", async () => {
     characters: [firstChar],
     battle: null,
     winner: null,
-    lastDice: null,
     history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
     presence: { [myClientId]: serverTimestamp() },
     serverPulseAt: serverTimestamp()
@@ -345,54 +338,10 @@ async function leaveRoomVoluntarily() {
   $("overlay-winner").classList.add("hidden");
   $("modal-exit").classList.add("hidden");
   $("modal-battle").classList.add("hidden");
-  $("modal-d6").classList.add("hidden");
   $("lobby-view").classList.remove("hidden");
   $("return-room-code").textContent = code;
   $("btn-return-room").classList.remove("hidden");
 }
-
-// --- D6 DICE LOGIC ---
-function renderD6Modal(dice) {
-  if (!dice) return;
-  $("d6-roller-name").textContent = `Кидає: ${dice.rollerName}`;
-  $("d6-face-icon").setAttribute("icon", D6_ICONS[dice.value] || D6_ICONS[6]);
-  $("d6-number-text").textContent = String(dice.value);
-  $("modal-d6").classList.remove("hidden");
-}
-
-async function rollD6() {
-  if (!currentRoomCode || !roomData) return;
-  const myChar = (roomData.characters || []).find((c) => c.ownerId === myClientId);
-  const rollerName = myChar ? myChar.name : getClientDisplayName(myClientId);
-  const value = Math.floor(Math.random() * 6) + 1;
-  const localTs = Date.now();
-  const key = `${localTs}_${value}_${rollerName}`;
-
-  lastSeenDiceKey = key;
-  renderD6Modal({ rollerName, value, ts: localTs });
-
-  const hist = [...(roomData.history || [])];
-  const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
-  hist.unshift({ time, text: `🎲 ${rollerName} кинув d6 → випало ${value}` });
-  if (hist.length > 50) hist.length = 50;
-
-  await updateDoc(doc(db, "rooms", currentRoomCode), {
-    lastDice: { rollerName, value, ts: localTs, key },
-    history: hist,
-    serverPulseAt: serverTimestamp()
-  });
-}
-
-function checkDiceEvent() {
-  const d = roomData?.lastDice;
-  if (!d || !d.key || d.key === lastSeenDiceKey) return;
-  if (Math.abs(nowSynced() - (d.ts || 0)) > 12000) return;
-  lastSeenDiceKey = d.key;
-  renderD6Modal(d);
-}
-
-$("btn-roll-d6").addEventListener("click", rollD6);
-$("btn-d6-again").addEventListener("click", rollD6);
 
 // --- WINNER SCREEN & NEXT GAME ---
 function checkWinnerOverlay() {
@@ -458,7 +407,7 @@ $("btn-start-next-game").addEventListener("click", async () => {
   showToast(`Нова партія до ${nextWinLevel} рівня!`, "success");
 });
 
-// --- HOST AUTO-RETURN, TRANSFER & THRONE TAKEOVER ---
+// --- RULER AUTO-RETURN, TRANSFER & THRONE TAKEOVER ---
 async function checkHostAutoReturn() {
   if (!roomData || !currentRoomCode) return;
   if (roomData.originalHostId === myClientId && (roomData.hostId !== myClientId || roomData.hostLeftVoluntarily)) {
@@ -475,7 +424,7 @@ async function checkHostAutoReturn() {
       updates.dethronedKey = dethroneKey;
     }
     await updateDoc(doc(db, "rooms", currentRoomCode), updates);
-    showToast("Корону повернуто законному правителю!", "success");
+    showToast("Корону повернуто законному Правителю!", "success");
   }
 }
 
@@ -487,7 +436,7 @@ function checkDethronedNotice() {
     roomData.dethronedKey !== lastSeenDethronedKey
   ) {
     lastSeenDethronedKey = roomData.dethronedKey;
-    showToast("Вас повалено законним правителем!", "danger", 4500);
+    showToast("Вас повалено законним Правителем!", "danger", 4500);
   }
 }
 
@@ -524,8 +473,11 @@ $("btn-grab-crown").addEventListener("click", async () => {
       const canGrab = !hId || d.hostLeftVoluntarily || !hSeenMs || ((pulseMs - hSeenMs) > HOST_OFFLINE_TIMEOUT_MS);
       if (!canGrab) return false;
       tx.update(ref, {
+        originalHostId: myClientId,
         hostId: myClientId,
         hostLeftVoluntarily: false,
+        dethronedClientId: null,
+        dethronedKey: null,
         [`presence.${myClientId}`]: serverTimestamp(),
         serverPulseAt: serverTimestamp()
       });
@@ -533,8 +485,8 @@ $("btn-grab-crown").addEventListener("click", async () => {
     });
     $("overlay-throne").classList.add("hidden");
     if (won) {
-      showToast("Корона твоя! Тепер ти Хост.", "success");
-      pushHistory(`${getClientDisplayName(myClientId)} захопив трон Хоста!`);
+      showToast("Корона твоя! Тепер ти Правитель.", "success");
+      pushHistory(`${getClientDisplayName(myClientId)} захопив трон Правителя!`);
     } else {
       showToast("Хтось виявився спритнішим!", "warn");
     }
@@ -545,12 +497,15 @@ async function transferHostTo(targetUid) {
   if (!isHost() || !targetUid || targetUid === myClientId || !currentRoomCode) return;
   const targetName = getClientDisplayName(targetUid);
   await updateDoc(doc(db, "rooms", currentRoomCode), {
+    originalHostId: targetUid,
     hostId: targetUid,
     hostLeftVoluntarily: false,
+    dethronedClientId: null,
+    dethronedKey: null,
     serverPulseAt: serverTimestamp()
   });
-  pushHistory(`Хост передав права гравцю ${targetName}`);
-  showToast(`Права Хоста передано гравцю ${targetName}`, "success");
+  pushHistory(`Правитель передав титул гравцю ${targetName}`);
+  showToast(`Титул Правителя передано гравцю ${targetName}`, "success");
   renderOnlineModal();
 }
 
@@ -590,10 +545,10 @@ function updateBattleBottomBtn() {
   const lbl = $("btn-battle-label");
   if (b && b.active) {
     lbl.textContent = "Допомогти / Піднасрати";
-    btn.className = "flex-1 py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition min-w-0";
+    btn.className = "flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition min-w-0";
   } else {
     lbl.textContent = "У бій!";
-    btn.className = "flex-1 py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0";
+    btn.className = "flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0";
   }
 }
 
@@ -664,7 +619,7 @@ function renderBattleModal() {
   st.fighters.forEach((f) => {
     if (f.curses?.mirror) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">🪞 Зле дзеркало (${f.name})</span>`);
     if (f.curses?.chicken) tags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">🐔 Курка (${f.name})</span>`);
-    if (f.curses?.tinyHands) tags.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold">✋ Руцята (${f.name})</span>`);
+    if (hasExp2() && f.curses?.tinyHands) tags.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold">✋ Руцята (${f.name})</span>`);
   });
   $("battle-munchkin-tags").innerHTML = tags.join("");
 
@@ -957,7 +912,6 @@ function handleRoomUpdate() {
   checkDethronedNotice();
   checkThroneStatus();
   checkWinnerOverlay();
-  checkDiceEvent();
   updateBattleBottomBtn();
   checkHelpInvite();
 
@@ -989,6 +943,7 @@ function handleRoomUpdate() {
     chars: roomData.characters,
     winLevel: roomData.winLevel,
     hostId: roomData.hostId,
+    exp2: hasExp2(),
     pinnedCharId
   });
 
@@ -1018,6 +973,7 @@ function renderBoard() {
   const container = $("board-list");
   const chars = getSortedCharacters();
   const winLvl = roomData.winLevel || 10;
+  const axeActive = hasExp2();
 
   container.innerHTML = chars.map((c, idx) => {
     const power = c.level + c.gear;
@@ -1025,7 +981,10 @@ function renderBoard() {
     const canEdit = isMine || isHost();
     const isPinned = pinnedCharId === c.id;
     const winsCount = Math.max(0, c.wins || 0);
-    const races = (c.races || ["Людина"]).map(normalizeRace).join(" / ");
+    const races = (c.races || ["Людина"])
+      .map(normalizeRace)
+      .filter((r) => r !== "Орк" || axeActive)
+      .join(" / ") || "Людина";
     const classes = (c.classes || []).length ? c.classes.map(normalizeClass).join(" / ") : "Без класу";
     const sexIcon = c.sex === "f" ? "♀" : "♂";
     const sexColor = c.sex === "f" ? "text-pink-400" : "text-sky-400";
@@ -1037,7 +996,7 @@ function renderBoard() {
     const curseBadges = [];
     if (c.curses?.chicken) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:rooster"></iconify-icon>Курка</span>`);
     if (c.curses?.mirror) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:shattered-glass"></iconify-icon>Дзеркало</span>`);
-    if (c.curses?.tinyHands) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:hand"></iconify-icon>Руцята</span>`);
+    if (axeActive && c.curses?.tinyHands) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:hand"></iconify-icon>Руцята</span>`);
 
     return `
       <div data-char-id="${c.id}" class="char-card relative overflow-hidden rounded-2xl bg-[#111827] border border-slate-800/90 p-3.5 transition ${canEdit ? "cursor-pointer hover:border-slate-600 active:scale-[0.99]" : ""}" style="border-left: 4px solid ${c.color || "#f59e0b"}">
@@ -1114,6 +1073,7 @@ function renderEditor() {
 
   const maxLvl = roomData.winLevel || 10;
   const isPinned = pinnedCharId === c.id;
+  const axeActive = hasExp2();
 
   $("ed-title").textContent = c.name;
   $("ed-total-power").textContent = c.level + c.gear;
@@ -1141,7 +1101,7 @@ function renderEditor() {
 
   $("ed-halfbreed").checked = !!c.halfBreed;
   const activeRaces = (c.races || ["Людина"]).map(normalizeRace);
-  const availRaces = RACES.filter((r) => !r.exp || roomData.expansions?.exp2);
+  const availRaces = RACES.filter((r) => !r.exp || axeActive);
   $("ed-races-grid").innerHTML = availRaces.map((r) => `
     <button data-race="${r.id}" class="chip-btn ${activeRaces.includes(r.id) ? "active" : ""}">
       <iconify-icon icon="${r.icon}" class="text-base ${r.color}"></iconify-icon> ${r.id}
@@ -1164,7 +1124,13 @@ function renderEditor() {
 
   $("ed-curse-chicken").className = `py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.chicken ? "bg-amber-500/20 border-amber-500 text-amber-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
   $("ed-curse-mirror").className = `py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.mirror ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
-  $("ed-curse-hands").className = `col-span-2 py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.tinyHands ? "bg-orange-500/20 border-orange-500 text-orange-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
+
+  if (axeActive) {
+    $("ed-curse-hands").classList.remove("hidden");
+    $("ed-curse-hands").className = `col-span-2 py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.tinyHands ? "bg-orange-500/20 border-orange-500 text-orange-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
+  } else {
+    $("ed-curse-hands").classList.add("hidden");
+  }
 
   $("ed-avatars-grid").innerHTML = AVATARS.map((av) => `
     <button data-av="${av}" class="avatar-btn ${c.avatar === av ? "selected" : ""}">
@@ -1320,6 +1286,7 @@ $("ed-curse-mirror").addEventListener("click", () => {
   updateChar(editingCharId, { curses: { ...c.curses, mirror: !c.curses?.mirror } });
 });
 $("ed-curse-hands").addEventListener("click", () => {
+  if (!hasExp2()) return;
   const c = roomData.characters.find((x) => x.id === editingCharId);
   updateChar(editingCharId, { curses: { ...c.curses, tinyHands: !c.curses?.tinyHands } });
 });
@@ -1414,6 +1381,9 @@ $("btn-open-curse").addEventListener("click", () => {
   $("curse-step-1").classList.remove("hidden");
   $("curse-step-2").classList.add("hidden");
 
+  if (hasExp2()) $("curse-choice-hands").classList.remove("hidden");
+  else $("curse-choice-hands").classList.add("hidden");
+
   $("curse-step-1").innerHTML = (roomData.characters || []).map((c) => `
     <button data-target="${c.id}" class="w-full p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 hover:border-fuchsia-500 flex items-center gap-3 transition">
       <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color:${c.color}"></iconify-icon>
@@ -1443,6 +1413,7 @@ $("curse-back-btn").addEventListener("click", () => {
 document.querySelectorAll(".curse-choice-btn").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const type = btn.dataset.curse;
+    if (type === "hands" && !hasExp2()) return;
     const target = roomData.characters.find((x) => x.id === curseTargetId);
     if (!target) return;
     const actor = getClientDisplayName(myClientId);
@@ -1482,8 +1453,8 @@ function renderOnlineModal() {
           <span class="text-sm font-bold text-white truncate">${c ? c.name : "Гість"}${uid === myClientId ? " (Ти)" : ""}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          ${isH ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[10px] font-bold">Хост</span>` : ""}
-          ${canTransfer ? `<button data-transfer-uid="${uid}" class="btn-transfer-host px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition">Передати хоста</button>` : ""}
+          ${isH ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[10px] font-bold">Правитель</span>` : ""}
+          ${canTransfer ? `<button data-transfer-uid="${uid}" class="btn-transfer-host px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition">Передати титул</button>` : ""}
         </div>
       </div>
     `;
@@ -1547,7 +1518,7 @@ $("btn-reset-game").addEventListener("click", async () => {
     winner: null,
     serverPulseAt: serverTimestamp()
   });
-  pushHistory("Хост почав нову партію (усіх скинуто до 1 рівня)");
+  pushHistory("Правитель почав нову партію (усіх скинуто до 1 рівня)");
   showToast("Нова партія розпочата!", "success");
 });
 
