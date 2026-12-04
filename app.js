@@ -1,7 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot,
-  runTransaction, deleteField
+  runTransaction, deleteField, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -18,8 +18,8 @@ const db = getFirestore(app);
 
 // --- CONSTANTS ---
 const HOST_OFFLINE_TIMEOUT_MS = 90000;
-const PRESENCE_INTERVAL_MS = 25000;
-const BATTLE_WIN_TIMER_MS = 7000;
+const PRESENCE_INTERVAL_MS = 20000;
+const BATTLE_WIN_TIMER_MS = 15000;
 
 const D6_ICONS = {
   1: "game-icons:dice-six-faces-one",
@@ -74,6 +74,7 @@ let pinnedCharId = localStorage.getItem("munchkin_pinned_char") || null;
 
 let currentRoomCode = null;
 let roomData = null;
+let serverTimeOffsetMs = 0; // serverNow - localDateNow
 let unsubRoom = null;
 let presenceTimer = null;
 let throneCheckTimer = null;
@@ -81,9 +82,9 @@ let battleTickTimer = null;
 let lastBoardStateHash = "";
 let editingCharId = null;
 let curseTargetId = null;
-let lastSeenDethronedAt = 0;
-let lastSeenInviteTs = 0;
-let lastSeenDiceTs = 0;
+let lastSeenDethronedKey = "";
+let lastSeenInviteKey = "";
+let lastSeenDiceKey = "";
 let battleWinInProgress = false;
 
 let selectedWinLevel = 10;
@@ -94,6 +95,25 @@ let deferredPrompt = null;
 
 // --- HELPERS ---
 const $ = (id) => document.getElementById(id);
+
+function nowSynced() {
+  return Date.now() + serverTimeOffsetMs;
+}
+
+function tsToMillis(val, fallback = 0) {
+  if (!val) return fallback;
+  if (typeof val === "number") return val;
+  if (typeof val.toMillis === "function") return val.toMillis();
+  if (typeof val.seconds === "number") return val.seconds * 1000 + Math.floor((val.nanoseconds || 0) / 1e6);
+  return fallback;
+}
+
+function syncServerClockFromDoc(data) {
+  const pulseMs = tsToMillis(data?.serverPulseAt, 0);
+  if (pulseMs > 0) {
+    serverTimeOffsetMs = pulseMs - Date.now();
+  }
+}
 
 function normalizeRace(r) {
   if (r === "Гном") return "Дварф";
@@ -133,9 +153,12 @@ function isHost() {
 
 function getOnlineClients() {
   if (!roomData || !roomData.presence) return [];
-  const now = Date.now();
+  const syncedNow = nowSynced();
   return Object.entries(roomData.presence)
-    .filter(([, ts]) => now - ts < HOST_OFFLINE_TIMEOUT_MS)
+    .filter(([, ts]) => {
+      const ms = tsToMillis(ts, 0);
+      return ms > 0 && (syncedNow - ms) < HOST_OFFLINE_TIMEOUT_MS;
+    })
     .map(([uid]) => uid);
 }
 
@@ -148,10 +171,13 @@ function getClientDisplayName(uid) {
 async function pushHistory(text) {
   if (!currentRoomCode || !roomData) return;
   const history = [...(roomData.history || [])];
-  const time = new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+  const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
   history.unshift({ time, text });
   if (history.length > 50) history.length = 50;
-  await updateDoc(doc(db, "rooms", currentRoomCode), { history });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    history,
+    serverPulseAt: serverTimestamp()
+  });
 }
 
 // --- PWA ---
@@ -230,7 +256,8 @@ $("btn-create-room").addEventListener("click", async () => {
     winner: null,
     lastDice: null,
     history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
-    presence: { [myClientId]: Date.now() }
+    presence: { [myClientId]: serverTimestamp() },
+    serverPulseAt: serverTimestamp()
   });
 
   enterRoom(code);
@@ -264,12 +291,14 @@ function enterRoom(code) {
 
   sendPresence();
   presenceTimer = setInterval(sendPresence, PRESENCE_INTERVAL_MS);
-  throneCheckTimer = setInterval(checkThroneStatus, 3000);
+  throneCheckTimer = setInterval(checkThroneStatus, 2000);
   battleTickTimer = setInterval(tickBattleTimer, 150);
 
   unsubRoom = onSnapshot(doc(db, "rooms", code), (snap) => {
     if (!snap.exists()) return;
-    roomData = snap.data();
+    const raw = snap.data();
+    syncServerClockFromDoc(raw);
+    roomData = raw;
     handleRoomUpdate();
   });
 
@@ -280,7 +309,8 @@ async function sendPresence() {
   if (!currentRoomCode) return;
   try {
     await updateDoc(doc(db, "rooms", currentRoomCode), {
-      [`presence.${myClientId}`]: Date.now()
+      [`presence.${myClientId}`]: serverTimestamp(),
+      serverPulseAt: serverTimestamp()
     });
   } catch (_) {}
 }
@@ -297,7 +327,10 @@ async function leaveRoomVoluntarily() {
   unsubRoom = null;
 
   try {
-    const updates = { [`presence.${myClientId}`]: deleteField() };
+    const updates = {
+      [`presence.${myClientId}`]: deleteField(),
+      serverPulseAt: serverTimestamp()
+    };
     if (wasHost) {
       updates.hostLeftVoluntarily = true;
       updates.hostId = null;
@@ -332,27 +365,29 @@ async function rollD6() {
   const myChar = (roomData.characters || []).find((c) => c.ownerId === myClientId);
   const rollerName = myChar ? myChar.name : getClientDisplayName(myClientId);
   const value = Math.floor(Math.random() * 6) + 1;
-  const ts = Date.now();
+  const localTs = Date.now();
+  const key = `${localTs}_${value}_${rollerName}`;
 
-  lastSeenDiceTs = ts;
-  renderD6Modal({ rollerName, value, ts });
+  lastSeenDiceKey = key;
+  renderD6Modal({ rollerName, value, ts: localTs });
 
   const hist = [...(roomData.history || [])];
-  const time = new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+  const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
   hist.unshift({ time, text: `🎲 ${rollerName} кинув d6 → випало ${value}` });
   if (hist.length > 50) hist.length = 50;
 
   await updateDoc(doc(db, "rooms", currentRoomCode), {
-    lastDice: { rollerName, value, ts },
-    history: hist
+    lastDice: { rollerName, value, ts: localTs, key },
+    history: hist,
+    serverPulseAt: serverTimestamp()
   });
 }
 
 function checkDiceEvent() {
   const d = roomData?.lastDice;
-  if (!d || d.ts === lastSeenDiceTs) return;
-  if (Date.now() - d.ts > 10000) return;
-  lastSeenDiceTs = d.ts;
+  if (!d || !d.key || d.key === lastSeenDiceKey) return;
+  if (Math.abs(nowSynced() - (d.ts || 0)) > 12000) return;
+  lastSeenDiceKey = d.key;
   renderD6Modal(d);
 }
 
@@ -416,25 +451,28 @@ $("btn-start-next-game").addEventListener("click", async () => {
     characters: resetChars,
     winLevel: nextWinLevel,
     battle: null,
-    winner: null
+    winner: null,
+    serverPulseAt: serverTimestamp()
   });
   pushHistory(`Нова партія (до ${nextWinLevel} рівня)!`);
   showToast(`Нова партія до ${nextWinLevel} рівня!`, "success");
 });
 
-// --- HOST AUTO-RETURN & THRONE TAKEOVER ---
+// --- HOST AUTO-RETURN, TRANSFER & THRONE TAKEOVER ---
 async function checkHostAutoReturn() {
   if (!roomData || !currentRoomCode) return;
   if (roomData.originalHostId === myClientId && (roomData.hostId !== myClientId || roomData.hostLeftVoluntarily)) {
     const usurperId = roomData.hostId && roomData.hostId !== myClientId ? roomData.hostId : null;
+    const dethroneKey = `${myClientId}_${nowSynced()}`;
     const updates = {
       hostId: myClientId,
       hostLeftVoluntarily: false,
-      [`presence.${myClientId}`]: Date.now()
+      [`presence.${myClientId}`]: serverTimestamp(),
+      serverPulseAt: serverTimestamp()
     };
     if (usurperId) {
       updates.dethronedClientId = usurperId;
-      updates.dethronedAt = Date.now();
+      updates.dethronedKey = dethroneKey;
     }
     await updateDoc(doc(db, "rooms", currentRoomCode), updates);
     showToast("Корону повернуто законному правителю!", "success");
@@ -445,11 +483,10 @@ function checkDethronedNotice() {
   if (!roomData) return;
   if (
     roomData.dethronedClientId === myClientId &&
-    roomData.dethronedAt &&
-    roomData.dethronedAt !== lastSeenDethronedAt &&
-    Date.now() - roomData.dethronedAt < 15000
+    roomData.dethronedKey &&
+    roomData.dethronedKey !== lastSeenDethronedKey
   ) {
-    lastSeenDethronedAt = roomData.dethronedAt;
+    lastSeenDethronedKey = roomData.dethronedKey;
     showToast("Вас повалено законним правителем!", "danger", 4500);
   }
 }
@@ -462,8 +499,9 @@ function checkThroneStatus() {
   }
 
   const hostId = roomData.hostId;
-  const hostLastSeen = hostId && roomData.presence ? roomData.presence[hostId] : 0;
-  const hostOffline = !hostId || roomData.hostLeftVoluntarily || (Date.now() - hostLastSeen > HOST_OFFLINE_TIMEOUT_MS);
+  const hostLastSeenMs = hostId && roomData.presence ? tsToMillis(roomData.presence[hostId], 0) : 0;
+  const syncedNow = nowSynced();
+  const hostOffline = !hostId || roomData.hostLeftVoluntarily || !hostLastSeenMs || ((syncedNow - hostLastSeenMs) > HOST_OFFLINE_TIMEOUT_MS);
 
   if (hostOffline) {
     $("overlay-throne").classList.remove("hidden");
@@ -480,14 +518,16 @@ $("btn-grab-crown").addEventListener("click", async () => {
       const snap = await tx.get(ref);
       if (!snap.exists()) return false;
       const d = snap.data();
+      const pulseMs = tsToMillis(d.serverPulseAt, Date.now());
       const hId = d.hostId;
-      const hSeen = hId && d.presence ? d.presence[hId] : 0;
-      const canGrab = !hId || d.hostLeftVoluntarily || (Date.now() - hSeen > HOST_OFFLINE_TIMEOUT_MS);
+      const hSeenMs = hId && d.presence ? tsToMillis(d.presence[hId], 0) : 0;
+      const canGrab = !hId || d.hostLeftVoluntarily || !hSeenMs || ((pulseMs - hSeenMs) > HOST_OFFLINE_TIMEOUT_MS);
       if (!canGrab) return false;
       tx.update(ref, {
         hostId: myClientId,
         hostLeftVoluntarily: false,
-        [`presence.${myClientId}`]: Date.now()
+        [`presence.${myClientId}`]: serverTimestamp(),
+        serverPulseAt: serverTimestamp()
       });
       return true;
     });
@@ -501,7 +541,20 @@ $("btn-grab-crown").addEventListener("click", async () => {
   } catch (_) {}
 });
 
-// --- BATTLE CALCULATOR LOGIC ---
+async function transferHostTo(targetUid) {
+  if (!isHost() || !targetUid || targetUid === myClientId || !currentRoomCode) return;
+  const targetName = getClientDisplayName(targetUid);
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    hostId: targetUid,
+    hostLeftVoluntarily: false,
+    serverPulseAt: serverTimestamp()
+  });
+  pushHistory(`Хост передав права гравцю ${targetName}`);
+  showToast(`Права Хоста передано гравцю ${targetName}`, "success");
+  renderOnlineModal();
+}
+
+// --- BATTLE CALCULATOR LOGIC (SERVER-SYNCED) ---
 function getBattleStats(battle) {
   if (!battle) return null;
   const chars = roomData?.characters || [];
@@ -519,6 +572,16 @@ function getBattleStats(battle) {
   const isWinning = hasWarrior ? munchkinPower >= monsterPower : munchkinPower > monsterPower;
 
   return { main, helper, fighters, munchkinPower, monsterPower, hasWarrior, helperIsElf, isWinning };
+}
+
+function getBattleRemainingMs(battle) {
+  if (!battle) return BATTLE_WIN_TIMER_MS;
+  if (battle.paused) {
+    return Math.max(0, battle.pausedRemainingMs ?? BATTLE_WIN_TIMER_MS);
+  }
+  const timerEndMs = tsToMillis(battle.timerEnd, 0);
+  if (!timerEndMs) return BATTLE_WIN_TIMER_MS;
+  return Math.max(0, timerEndMs - nowSynced());
 }
 
 function updateBattleBottomBtn() {
@@ -547,18 +610,23 @@ $("btn-open-battle").addEventListener("click", async () => {
 
   const initialBattle = {
     active: true,
+    initiatorId: myClientId,
     mainCharId: myChar.id,
     helperCharId: null,
     munchkinMod: 0,
     monsterPower: 1,
     reward: 1,
     paused: false,
-    timerEnd: Date.now() + BATTLE_WIN_TIMER_MS,
+    pausedRemainingMs: BATTLE_WIN_TIMER_MS,
+    timerEnd: new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
     lastAction: "",
     helpInvite: null
   };
 
-  await updateDoc(doc(db, "rooms", currentRoomCode), { battle: initialBattle });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    battle: initialBattle,
+    serverPulseAt: serverTimestamp()
+  });
   pushHistory(`${myChar.name} вступив у бій!`);
   $("modal-battle").classList.remove("hidden");
 });
@@ -639,13 +707,14 @@ function tickBattleTimer() {
     return;
   }
 
-  const left = Math.max(0, (b.timerEnd || 0) - Date.now());
+  const left = getBattleRemainingMs(b);
   const pct = Math.min(100, (left / BATTLE_WIN_TIMER_MS) * 100);
   $("battle-timer-sec").textContent = (left / 1000).toFixed(1) + "с";
   $("battle-timer-fill").style.width = pct + "%";
 
-  if (left <= 0 && !battleWinInProgress) {
-    finishBattleVictory();
+  const canAutoClaim = b.initiatorId === myClientId || isHost();
+  if (left <= 0 && canAutoClaim && !battleWinInProgress) {
+    finishBattleVictory(true);
   }
 }
 
@@ -667,10 +736,14 @@ document.querySelectorAll(".battle-mod-btn").forEach((btn) => {
     }
 
     if (!updated.paused) {
-      updated.timerEnd = Date.now() + BATTLE_WIN_TIMER_MS;
+      updated.timerEnd = new Date(nowSynced() + BATTLE_WIN_TIMER_MS);
     }
+    updated.pausedRemainingMs = BATTLE_WIN_TIMER_MS;
 
-    await updateDoc(doc(db, "rooms", currentRoomCode), { battle: updated });
+    await updateDoc(doc(db, "rooms", currentRoomCode), {
+      battle: updated,
+      serverPulseAt: serverTimestamp()
+    });
   });
 });
 
@@ -678,31 +751,48 @@ $("btn-reward-toggle").addEventListener("click", async () => {
   const b = roomData?.battle;
   if (!b || !b.active) return;
   const nextReward = (b.reward || 1) === 1 ? 2 : 1;
-  await updateDoc(doc(db, "rooms", currentRoomCode), { "battle.reward": nextReward });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    "battle.reward": nextReward,
+    serverPulseAt: serverTimestamp()
+  });
 });
 
 $("btn-battle-pause").addEventListener("click", async () => {
   const b = roomData?.battle;
   if (!b || !b.active) return;
-  const nextPaused = !b.paused;
-  const updates = { "battle.paused": nextPaused };
-  if (!nextPaused) updates["battle.timerEnd"] = Date.now() + BATTLE_WIN_TIMER_MS;
-  await updateDoc(doc(db, "rooms", currentRoomCode), updates);
+  if (!b.paused) {
+    const rem = getBattleRemainingMs(b);
+    await updateDoc(doc(db, "rooms", currentRoomCode), {
+      "battle.paused": true,
+      "battle.pausedRemainingMs": rem,
+      serverPulseAt: serverTimestamp()
+    });
+  } else {
+    const rem = b.pausedRemainingMs ?? BATTLE_WIN_TIMER_MS;
+    await updateDoc(doc(db, "rooms", currentRoomCode), {
+      "battle.paused": false,
+      "battle.timerEnd": new Date(nowSynced() + rem),
+      serverPulseAt: serverTimestamp()
+    });
+  }
 });
 
 $("btn-battle-flee").addEventListener("click", async () => {
   const b = roomData?.battle;
   if (!b || !b.active) return;
   const st = getBattleStats(b);
-  await updateDoc(doc(db, "rooms", currentRoomCode), { battle: null });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    battle: null,
+    serverPulseAt: serverTimestamp()
+  });
   if (st) pushHistory(`${st.main.name} змився з бою (Монстр ${st.monsterPower})`);
   $("modal-battle").classList.add("hidden");
   showToast("Бій завершено без перемоги", "info");
 });
 
-$("btn-battle-win").addEventListener("click", () => finishBattleVictory());
+$("btn-battle-win").addEventListener("click", () => finishBattleVictory(false));
 
-async function finishBattleVictory() {
+async function finishBattleVictory(fromTimer = false) {
   if (!currentRoomCode || battleWinInProgress) return;
   battleWinInProgress = true;
   const ref = doc(db, "rooms", currentRoomCode);
@@ -713,6 +803,13 @@ async function finishBattleVictory() {
       if (!snap.exists()) return null;
       const d = snap.data();
       if (!d.battle || !d.battle.active) return null;
+
+      if (fromTimer) {
+        if (d.battle.paused) return null;
+        const pulseMs = tsToMillis(d.serverPulseAt, Date.now());
+        const endMs = tsToMillis(d.battle.timerEnd, 0);
+        if (!endMs || (pulseMs - endMs) < 0) return null;
+      }
 
       const winLvl = d.winLevel || 10;
       const reward = d.battle.reward || 1;
@@ -744,14 +841,19 @@ async function finishBattleVictory() {
       });
 
       const hist = [...(d.history || [])];
-      const time = new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+      const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
       const msg = elfName
         ? `${mainName} переміг у бою (+${reward} рів.)! Помічник Ельф ${elfName} отримав +1 рів.`
         : `${mainName} переміг у бою (+${reward} рів.)!`;
       hist.unshift({ time, text: msg });
       if (hist.length > 50) hist.length = 50;
 
-      const patch = { characters: updatedChars, battle: null, history: hist };
+      const patch = {
+        characters: updatedChars,
+        battle: null,
+        history: hist,
+        serverPulseAt: serverTimestamp()
+      };
       if (winnerObj) patch.winner = winnerObj;
 
       tx.update(ref, patch);
@@ -795,7 +897,8 @@ $("btn-call-helper").addEventListener("click", () => {
       if (!targetOwnerId) {
         await updateDoc(doc(db, "rooms", currentRoomCode), {
           "battle.helperCharId": targetCharId,
-          "battle.timerEnd": Date.now() + BATTLE_WIN_TIMER_MS
+          "battle.timerEnd": new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
+          serverPulseAt: serverTimestamp()
         });
         showToast("Помічника додано в бій!", "success");
       } else {
@@ -804,8 +907,9 @@ $("btn-call-helper").addEventListener("click", () => {
             toCharId: targetCharId,
             toOwnerId: targetOwnerId,
             fromName: main?.name || "Гравець",
-            ts: Date.now()
-          }
+            key: `${targetCharId}_${Date.now()}`
+          },
+          serverPulseAt: serverTimestamp()
         });
         showToast("Запрошення надіслано!", "info");
       }
@@ -818,10 +922,9 @@ $("btn-call-helper").addEventListener("click", () => {
 
 function checkHelpInvite() {
   const inv = roomData?.battle?.helpInvite;
-  if (!inv || inv.toOwnerId !== myClientId || inv.ts === lastSeenInviteTs) return;
-  if (Date.now() - inv.ts > 30000) return;
+  if (!inv || inv.toOwnerId !== myClientId || !inv.key || inv.key === lastSeenInviteKey) return;
 
-  lastSeenInviteTs = inv.ts;
+  lastSeenInviteKey = inv.key;
   $("help-invite-text").textContent = `${inv.fromName} кличе тебе на допомогу в бій!`;
   $("modal-help-invite").classList.remove("hidden");
 }
@@ -832,7 +935,8 @@ $("btn-invite-accept").addEventListener("click", async () => {
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     "battle.helperCharId": inv.toCharId,
     "battle.helpInvite": null,
-    "battle.timerEnd": Date.now() + BATTLE_WIN_TIMER_MS
+    "battle.timerEnd": new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
+    serverPulseAt: serverTimestamp()
   });
   $("modal-help-invite").classList.add("hidden");
   renderBattleModal();
@@ -840,7 +944,10 @@ $("btn-invite-accept").addEventListener("click", async () => {
 });
 
 $("btn-invite-decline").addEventListener("click", async () => {
-  await updateDoc(doc(db, "rooms", currentRoomCode), { "battle.helpInvite": null });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    "battle.helpInvite": null,
+    serverPulseAt: serverTimestamp()
+  });
   $("modal-help-invite").classList.add("hidden");
 });
 
@@ -853,6 +960,10 @@ function handleRoomUpdate() {
   checkDiceEvent();
   updateBattleBottomBtn();
   checkHelpInvite();
+
+  if (!$("modal-online").classList.contains("hidden")) {
+    renderOnlineModal();
+  }
 
   if (roomData.battle && roomData.battle.active) {
     if (!$("modal-battle").classList.contains("hidden")) {
@@ -977,7 +1088,7 @@ function renderBoard() {
       e.stopPropagation();
       const cid = btn.dataset.claimId;
       const chars = roomData.characters.map((c) => c.id === cid ? { ...c, ownerId: myClientId } : c);
-      await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars });
+      await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars, serverPulseAt: serverTimestamp() });
       showToast("Персонажа прив'язано до тебе!", "success");
     });
   });
@@ -1011,13 +1122,11 @@ function renderEditor() {
   $("ed-name-input").value = c.name;
   $("ed-avatar-preview").innerHTML = `<iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>`;
 
-  // Pin button
   $("ed-pin-label").textContent = isPinned ? "Відкріпити від верху" : "Закріпити персонажа зверху";
   $("ed-pin-btn").className = `w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
     isPinned ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-[#0b0f19] border-slate-700 text-slate-300 hover:border-sky-500/50"
   }`;
 
-  // Guard button at maxLvl - 1
   if (c.level === maxLvl - 1) {
     $("ed-win-guard-box").classList.remove("hidden");
     $("ed-win-lvl-label").textContent = `Взяти переможний ${maxLvl} рівень!`;
@@ -1088,7 +1197,11 @@ function renderEditor() {
 
 async function updateChar(cid, patch, historyMsg = null, extraRoomPatch = {}) {
   const chars = roomData.characters.map((c) => c.id === cid ? { ...c, ...patch } : c);
-  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars, ...extraRoomPatch });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    characters: chars,
+    serverPulseAt: serverTimestamp(),
+    ...extraRoomPatch
+  });
   if (historyMsg) pushHistory(historyMsg);
 }
 
@@ -1234,7 +1347,7 @@ $("ed-delete-btn").addEventListener("click", async () => {
     localStorage.removeItem("munchkin_pinned_char");
   }
   const chars = roomData.characters.filter((c) => c.id !== editingCharId);
-  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars });
+  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars, serverPulseAt: serverTimestamp() });
   $("modal-editor").classList.add("hidden");
   editingCharId = null;
 });
@@ -1287,7 +1400,8 @@ $("btn-save-new-char").addEventListener("click", async () => {
     color: newCharColor
   };
   await updateDoc(doc(db, "rooms", currentRoomCode), {
-    characters: [...(roomData.characters || []), newChar]
+    characters: [...(roomData.characters || []), newChar],
+    serverPulseAt: serverTimestamp()
   });
   pushHistory(`Додано персонажа ${name}`);
   $("modal-new-char").classList.add("hidden");
@@ -1349,23 +1463,39 @@ document.querySelectorAll(".curse-choice-btn").forEach((btn) => {
 });
 
 // --- OTHER MODALS ---
-$("btn-online-list").addEventListener("click", () => {
+function renderOnlineModal() {
+  if (!roomData) return;
   const online = getOnlineClients();
+  const amHost = isHost();
+
   $("online-users-list").innerHTML = online.map((uid) => {
     const c = (roomData.characters || []).find((x) => x.ownerId === uid);
     const isH = roomData.hostId === uid;
+    const canTransfer = amHost && uid !== myClientId;
+
     return `
-      <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0b0f19] border border-slate-800">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center">
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0b0f19] border border-slate-800">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center shrink-0">
             <iconify-icon icon="${c?.avatar || "game-icons:person"}" class="text-lg" style="color:${c?.color || "#94a3b8"}"></iconify-icon>
           </div>
-          <span class="text-sm font-bold text-white">${c ? c.name : "Гість"}${uid === myClientId ? " (Ти)" : ""}</span>
+          <span class="text-sm font-bold text-white truncate">${c ? c.name : "Гість"}${uid === myClientId ? " (Ти)" : ""}</span>
         </div>
-        ${isH ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[10px] font-bold">Хост</span>` : ""}
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${isH ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 text-[10px] font-bold">Хост</span>` : ""}
+          ${canTransfer ? `<button data-transfer-uid="${uid}" class="btn-transfer-host px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition">Передати хоста</button>` : ""}
+        </div>
       </div>
     `;
   }).join("");
+
+  $("online-users-list").querySelectorAll(".btn-transfer-host").forEach((btn) => {
+    btn.addEventListener("click", () => transferHostTo(btn.dataset.transferUid));
+  });
+}
+
+$("btn-online-list").addEventListener("click", () => {
+  renderOnlineModal();
   $("modal-online").classList.remove("hidden");
 });
 
@@ -1411,7 +1541,12 @@ $("btn-reset-game").addEventListener("click", async () => {
   const resetChars = roomData.characters.map((c) => ({
     ...c, level: 1, gear: 0, races: ["Людина"], halfBreed: false, classes: [], superMunchkin: false, curses: { chicken: false, mirror: false, tinyHands: false }
   }));
-  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: resetChars, battle: null, winner: null });
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    characters: resetChars,
+    battle: null,
+    winner: null,
+    serverPulseAt: serverTimestamp()
+  });
   pushHistory("Хост почав нову партію (усіх скинуто до 1 рівня)");
   showToast("Нова партія розпочата!", "success");
 });
