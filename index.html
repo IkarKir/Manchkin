@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Манчкін Трекер v5.1.4</title>
+  <title>Манчкін Трекер v5.1.5</title>
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -14,7 +14,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <link rel="stylesheet" href="./style.css?v=5.1.4" />
+  <link rel="stylesheet" href="./style.css?v=5.1.5" />
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen antialiased selection:bg-amber-500/30">
 
@@ -35,7 +35,7 @@
             <p class="text-xs text-slate-400 mt-1">Онлайн-табло для компанії</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.4</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.5</span>
       </div>
 
       <!-- Return to last room -->
@@ -79,7 +79,9 @@
               <input id="exp-2-check" type="checkbox" checked class="accent-amber-500 w-4 h-4 rounded" />
               <span>
                 <span class="block font-semibold">Манчкін 2: Скажена Сокира</span>
-                <span class="text-xs text-slate-400 flex items-center gap-1">відкриває расу <iconify-icon icon="game-icons:orc-head" class="text-emerald-400"></iconify-icon> Орк</span>
+                <span class="text-xs text-slate-400 flex items-center gap-1">
+                  раса <iconify-icon icon="game-icons:orc-head" class="text-emerald-400"></iconify-icon> Орк та прокляття <iconify-icon icon="game-icons:hand" class="text-orange-400"></iconify-icon> Крихітні руцята
+                </span>
               </span>
             </span>
           </label>
@@ -127,7 +129,7 @@
               <span id="online-count" class="font-bold text-sm text-white">1</span>
             </button>
             <span id="host-badge" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-bold flex items-center gap-1">
-              <i data-lucide="crown" class="w-3.5 h-3.5"></i> Хост
+              <i data-lucide="crown" class="w-3.5 h-3.5"></i> Правитель
             </span>
           </div>
           <span id="win-target-badge" class="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs font-bold">До 10 рівня</span>
@@ -160,37 +162,17 @@
       <div id="board-list" class="space-y-3"></div>
     </main>
 
-    <!-- Bottom Action Bar (Battle + Curse + D6) -->
+    <!-- Bottom Action Bar (Battle + Curse) -->
     <div class="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/95 to-transparent pt-4 pb-4 px-3">
-      <div class="max-w-xl mx-auto flex items-stretch gap-2">
-        <button id="btn-open-battle" class="flex-1 py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0">
+      <div class="max-w-xl mx-auto flex items-stretch gap-2.5">
+        <button id="btn-open-battle" class="flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0">
           <iconify-icon icon="game-icons:crossed-swords" class="text-lg shrink-0"></iconify-icon>
           <span id="btn-battle-label" class="truncate">У бій!</span>
         </button>
-        <button id="btn-open-curse" class="flex-1 py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 hover:brightness-110 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-purple-900/40 transition min-w-0">
+        <button id="btn-open-curse" class="flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 hover:brightness-110 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-purple-900/40 transition min-w-0">
           <iconify-icon icon="game-icons:skull-crossed-bones" class="text-lg shrink-0"></iconify-icon>
           <span class="truncate">Проклясти</span>
         </button>
-        <button id="btn-roll-d6" title="Кинути кубик d6" class="py-3.5 px-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 active:scale-95 text-amber-400 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl transition shrink-0">
-          <iconify-icon icon="game-icons:dice-six-faces-six" class="text-xl"></iconify-icon>
-          <span>d6</span>
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: D6 RESULT -->
-  <div id="modal-d6" class="modal-backdrop hidden">
-    <div class="modal-card max-w-xs w-full p-6 text-center space-y-4 border-amber-500/40">
-      <div class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Кидок кубика d6</div>
-      <div id="d6-roller-name" class="text-sm font-bold text-slate-300">Гравець</div>
-      <div id="d6-face-box" class="w-24 h-24 rounded-3xl bg-[#0b0f19] border-2 border-amber-500/50 flex items-center justify-center mx-auto shadow-2xl shadow-amber-500/20">
-        <iconify-icon id="d6-face-icon" icon="game-icons:dice-six-faces-6" class="text-6xl text-amber-400 icon-glow-amber"></iconify-icon>
-      </div>
-      <div id="d6-number-text" class="text-4xl font-black text-white">6</div>
-      <div class="grid grid-cols-2 gap-2.5 pt-1">
-        <button id="btn-d6-again" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">Ще раз</button>
-        <button class="modal-close py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">Закрити</button>
       </div>
     </div>
   </div>
@@ -446,8 +428,8 @@
           <button id="ed-curse-mirror" class="py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
             <iconify-icon icon="game-icons:shattered-glass" class="text-base"></iconify-icon> Зле дзеркало
           </button>
-          <button id="ed-curse-hands" class="col-span-2 py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
-            <iconify-icon icon="game-icons:hand" class="text-base"></iconify-icon> Крихітні руцята (без дворучних)
+          <button id="ed-curse-hands" class="hidden col-span-2 py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <iconify-icon icon="game-icons:hand" class="text-base"></iconify-icon> Крихітні руцята (Скажена Сокира)
           </button>
         </div>
       </div>
@@ -468,10 +450,10 @@
         </div>
       </details>
 
-      <!-- Host Controls -->
+      <!-- Ruler Controls -->
       <div id="ed-host-controls" class="hidden bg-amber-500/5 border border-amber-500/30 rounded-2xl p-3 space-y-2.5">
         <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-400">
-          <i data-lucide="crown" class="w-4 h-4"></i> Керування Хоста
+          <i data-lucide="crown" class="w-4 h-4"></i> Керування Правителя
         </div>
         <button id="ed-unbind-btn" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5">
           <i data-lucide="user-minus" class="w-4 h-4"></i> Відв'язати власника
@@ -535,9 +517,9 @@
           <iconify-icon icon="game-icons:shattered-glass" class="text-2xl text-sky-400 shrink-0"></iconify-icon>
           <div><div class="font-bold text-white text-sm">Зле дзеркало</div><div class="text-xs text-slate-400">У наступному бою без бонусів шмоток</div></div>
         </button>
-        <button data-curse="hands" class="curse-choice-btn w-full p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-700 hover:border-orange-500 flex items-center gap-3 text-left transition">
+        <button id="curse-choice-hands" data-curse="hands" class="curse-choice-btn hidden w-full p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-700 hover:border-orange-500 flex items-center gap-3 text-left transition">
           <iconify-icon icon="game-icons:hand" class="text-2xl text-orange-400 shrink-0"></iconify-icon>
-          <div><div class="font-bold text-white text-sm">Крихітні руцята</div><div class="text-xs text-slate-400">Ти не можеш нести жодної дворучної манатки</div></div>
+          <div><div class="font-bold text-white text-sm">Крихітні руцята</div><div class="text-xs text-slate-400">Доп «Скажена Сокира»: без дворучних манаток</div></div>
         </button>
         <button id="curse-back-btn" class="w-full py-2 text-xs font-bold text-slate-400 hover:text-white">← Назад до вибору жертви</button>
       </div>
@@ -666,7 +648,7 @@
         <p id="winner-stats-text" class="text-xs text-slate-400">Рівень 10 • Сила 25</p>
       </div>
 
-      <!-- Host New Game Controls -->
+      <!-- Ruler New Game Controls -->
       <div id="winner-host-panel" class="hidden space-y-3 pt-2 border-t border-slate-800">
         <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Наступна партія</div>
         <div class="grid grid-cols-2 gap-2 p-1 bg-[#0b0f19] rounded-2xl border border-slate-800">
@@ -683,7 +665,7 @@
       </div>
 
       <p id="winner-guest-wait" class="hidden text-xs text-slate-400 pt-2 border-t border-slate-800">
-        Чекаємо, поки Хост запустить нову партію...
+        Чекаємо, поки Правитель запустить нову партію...
       </p>
     </div>
   </div>
@@ -696,7 +678,7 @@
       </div>
       <div class="space-y-2">
         <h2 class="text-3xl font-black text-white tracking-tight">Трон порожній!</h2>
-        <p class="text-sm text-slate-300">Корона впала на підлогу. Хто перший схопить — той і головний!</p>
+        <p class="text-sm text-slate-300">Корона впала на підлогу. Хто перший схопить — той і Правитель!</p>
       </div>
       <button id="btn-grab-crown" class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:brightness-110 active:scale-95 text-slate-950 font-black text-lg tracking-wide shadow-2xl shadow-amber-500/30 transition">
         ХАПАЮ КОРОНУ!
@@ -704,6 +686,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=5.1.4"></script>
+  <script type="module" src="./app.js?v=5.1.5"></script>
 </body>
 </html>
