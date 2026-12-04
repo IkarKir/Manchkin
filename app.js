@@ -21,6 +21,15 @@ const HOST_OFFLINE_TIMEOUT_MS = 90000;
 const PRESENCE_INTERVAL_MS = 25000;
 const BATTLE_WIN_TIMER_MS = 7000;
 
+const D6_ICONS = {
+  1: "game-icons:dice-six-faces-one",
+  2: "game-icons:dice-six-faces-two",
+  3: "game-icons:dice-six-faces-three",
+  4: "game-icons:dice-six-faces-four",
+  5: "game-icons:dice-six-faces-five",
+  6: "game-icons:dice-six-faces-6"
+};
+
 const RACES = [
   { id: "Людина", icon: "game-icons:person", color: "text-slate-300" },
   { id: "Ельф", icon: "game-icons:elf-ear", color: "text-emerald-400" },
@@ -61,6 +70,8 @@ if (!myClientId) {
   localStorage.setItem("munchkin_client_id", myClientId);
 }
 
+let pinnedCharId = localStorage.getItem("munchkin_pinned_char") || null;
+
 let currentRoomCode = null;
 let roomData = null;
 let unsubRoom = null;
@@ -72,6 +83,7 @@ let editingCharId = null;
 let curseTargetId = null;
 let lastSeenDethronedAt = 0;
 let lastSeenInviteTs = 0;
+let lastSeenDiceTs = 0;
 let battleWinInProgress = false;
 
 let selectedWinLevel = 10;
@@ -216,6 +228,7 @@ $("btn-create-room").addEventListener("click", async () => {
     battle: null,
     winner: null,
     championCharId: null,
+    lastDice: null,
     history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
     presence: { [myClientId]: Date.now() }
   });
@@ -299,10 +312,52 @@ async function leaveRoomVoluntarily() {
   $("overlay-winner").classList.add("hidden");
   $("modal-exit").classList.add("hidden");
   $("modal-battle").classList.add("hidden");
+  $("modal-d6").classList.add("hidden");
   $("lobby-view").classList.remove("hidden");
   $("return-room-code").textContent = code;
   $("btn-return-room").classList.remove("hidden");
 }
+
+// --- D6 DICE LOGIC ---
+function renderD6Modal(dice) {
+  if (!dice) return;
+  $("d6-roller-name").textContent = `Кидає: ${dice.rollerName}`;
+  $("d6-face-icon").setAttribute("icon", D6_ICONS[dice.value] || D6_ICONS[6]);
+  $("d6-number-text").textContent = String(dice.value);
+  $("modal-d6").classList.remove("hidden");
+}
+
+async function rollD6() {
+  if (!currentRoomCode || !roomData) return;
+  const myChar = (roomData.characters || []).find((c) => c.ownerId === myClientId);
+  const rollerName = myChar ? myChar.name : getClientDisplayName(myClientId);
+  const value = Math.floor(Math.random() * 6) + 1;
+  const ts = Date.now();
+
+  lastSeenDiceTs = ts;
+  renderD6Modal({ rollerName, value, ts });
+
+  const hist = [...(roomData.history || [])];
+  const time = new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+  hist.unshift({ time, text: `🎲 ${rollerName} кинув d6 → випало ${value}` });
+  if (hist.length > 50) hist.length = 50;
+
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    lastDice: { rollerName, value, ts },
+    history: hist
+  });
+}
+
+function checkDiceEvent() {
+  const d = roomData?.lastDice;
+  if (!d || d.ts === lastSeenDiceTs) return;
+  if (Date.now() - d.ts > 10000) return;
+  lastSeenDiceTs = d.ts;
+  renderD6Modal(d);
+}
+
+$("btn-roll-d6").addEventListener("click", rollD6);
+$("btn-d6-again").addEventListener("click", rollD6);
 
 // --- WINNER SCREEN & NEXT GAME ---
 function checkWinnerOverlay() {
@@ -468,10 +523,10 @@ function updateBattleBottomBtn() {
   const lbl = $("btn-battle-label");
   if (b && b.active) {
     lbl.textContent = "Допомогти / Піднасрати";
-    btn.className = "py-3.5 px-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition";
+    btn.className = "flex-1 py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition min-w-0";
   } else {
     lbl.textContent = "У бій!";
-    btn.className = "py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-amber-900/30 transition";
+    btn.className = "flex-1 py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0";
   }
 }
 
@@ -720,7 +775,7 @@ $("btn-call-helper").addEventListener("click", () => {
         <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color:${c.color}"></iconify-icon>
         <div class="text-left">
           <div class="font-bold text-white text-sm">${c.name}</div>
-          <div class="text-[11px] text-slate-400">Сила: ${c.level + c.gear}</div>
+          <div class="text-[11px] text-slate-400">Рівень: ${c.level} • Сила: ${c.level + c.gear}</div>
         </div>
       </div>
       <span class="text-xs font-bold text-emerald-400">Покликати</span>
@@ -791,6 +846,7 @@ function handleRoomUpdate() {
   checkDethronedNotice();
   checkThroneStatus();
   checkWinnerOverlay();
+  checkDiceEvent();
   updateBattleBottomBtn();
   checkHelpInvite();
 
@@ -818,7 +874,8 @@ function handleRoomUpdate() {
     chars: roomData.characters,
     winLevel: roomData.winLevel,
     hostId: roomData.hostId,
-    championCharId: roomData.championCharId
+    championCharId: roomData.championCharId,
+    pinnedCharId
   });
 
   if (boardHash !== lastBoardStateHash) {
@@ -830,15 +887,30 @@ function handleRoomUpdate() {
   }
 }
 
+function getSortedCharacters() {
+  const chars = [...(roomData.characters || [])];
+  // Сортування за рівнем (при рівному рівні — за силою)
+  chars.sort((a, b) => (b.level - a.level) || ((b.level + b.gear) - (a.level + a.gear)));
+  if (pinnedCharId) {
+    const idx = chars.findIndex((c) => c.id === pinnedCharId);
+    if (idx > 0) {
+      const [pinned] = chars.splice(idx, 1);
+      chars.unshift(pinned);
+    }
+  }
+  return chars;
+}
+
 function renderBoard() {
   const container = $("board-list");
-  const chars = [...(roomData.characters || [])].sort((a, b) => (b.level + b.gear) - (a.level + a.gear));
+  const chars = getSortedCharacters();
   const winLvl = roomData.winLevel || 10;
 
   container.innerHTML = chars.map((c, idx) => {
     const power = c.level + c.gear;
     const isMine = c.ownerId === myClientId;
     const canEdit = isMine || isHost();
+    const isPinned = pinnedCharId === c.id;
     const isChamp = roomData.championCharId && roomData.championCharId === c.id;
     const races = (c.races || ["Людина"]).map(normalizeRace).join(" / ");
     const classes = (c.classes || []).length ? c.classes.map(normalizeClass).join(" / ") : "Без класу";
@@ -863,6 +935,7 @@ function renderBoard() {
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-black text-white text-base truncate">${c.name}</span>
                 <span class="${sexColor} font-bold text-sm">${sexIcon}</span>
+                ${isPinned ? `<span class="px-1.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[9px] font-black uppercase flex items-center gap-0.5"><i data-lucide="pin" class="w-2.5 h-2.5"></i>Закріплено</span>` : ""}
                 ${isChamp ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-black uppercase">Чемпіон</span>` : ""}
                 ${isMine ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">ТИ</span>` : ""}
               </div>
@@ -922,12 +995,29 @@ function renderEditor() {
   const c = (roomData.characters || []).find((x) => x.id === editingCharId);
   if (!c) return $("modal-editor").classList.add("hidden");
 
+  const maxLvl = roomData.winLevel || 10;
+  const isPinned = pinnedCharId === c.id;
+
   $("ed-title").textContent = c.name;
   $("ed-total-power").textContent = c.level + c.gear;
   $("ed-lvl-val").textContent = c.level;
   $("ed-gear-val").textContent = c.gear;
   $("ed-name-input").value = c.name;
   $("ed-avatar-preview").innerHTML = `<iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>`;
+
+  // Pin button
+  $("ed-pin-label").textContent = isPinned ? "Відкріпити від верху" : "Закріпити персонажа зверху";
+  $("ed-pin-btn").className = `w-full py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+    isPinned ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-[#0b0f19] border-slate-700 text-slate-300 hover:border-sky-500/50"
+  }`;
+
+  // Guard button at maxLvl - 1
+  if (c.level === maxLvl - 1) {
+    $("ed-win-lvl-btn").classList.remove("hidden");
+    $("ed-win-lvl-label").textContent = `Взяти переможний ${maxLvl} рівень!`;
+  } else {
+    $("ed-win-lvl-btn").classList.add("hidden");
+  }
 
   $("ed-sex-m").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex !== "f" ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
   $("ed-sex-f").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex === "f" ? "bg-pink-500/20 border-pink-500 text-pink-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
@@ -994,6 +1084,22 @@ async function updateChar(cid, patch, historyMsg = null, extraRoomPatch = {}) {
   if (historyMsg) pushHistory(historyMsg);
 }
 
+$("ed-pin-btn").addEventListener("click", () => {
+  if (!editingCharId) return;
+  if (pinnedCharId === editingCharId) {
+    pinnedCharId = null;
+    localStorage.removeItem("munchkin_pinned_char");
+    showToast("Персонажа відкріплено", "info");
+  } else {
+    pinnedCharId = editingCharId;
+    localStorage.setItem("munchkin_pinned_char", pinnedCharId);
+    showToast("Персонажа закріплено зверху!", "success");
+  }
+  lastBoardStateHash = "";
+  renderEditor();
+  renderBoard();
+});
+
 async function toggleRace(raceId) {
   const c = roomData.characters.find((x) => x.id === editingCharId);
   let races = (c.races || ["Людина"]).map(normalizeRace);
@@ -1022,18 +1128,32 @@ async function toggleClass(classId) {
   await updateChar(editingCharId, { classes });
 }
 
+// Захист від випадкового кліку: "+" піднімає максимум до (winLevel - 1)
 $("ed-lvl-plus").addEventListener("click", () => {
   const c = roomData.characters.find((x) => x.id === editingCharId);
-  const max = roomData.winLevel || 10;
-  if (c.level < max) {
+  const cap = (roomData.winLevel || 10) - 1;
+  if (c.level < cap) {
     const nextLvl = c.level + 1;
-    const extra = nextLvl >= max
-      ? { winner: { charId: c.id, name: c.name, avatar: c.avatar, color: c.color, level: nextLvl, power: nextLvl + c.gear } }
-      : {};
-    updateChar(editingCharId, { level: nextLvl }, `${c.name} підняв рівень до ${nextLvl}`, extra);
-    if (nextLvl >= max) $("modal-editor").classList.add("hidden");
+    updateChar(editingCharId, { level: nextLvl }, `${c.name} підняв рівень до ${nextLvl}`);
   }
 });
+
+// Окрема кнопка взяття переможного рівня (з предфінального рівня)
+$("ed-win-lvl-btn").addEventListener("click", () => {
+  const c = roomData.characters.find((x) => x.id === editingCharId);
+  const maxLvl = roomData.winLevel || 10;
+  if (!c || c.level !== maxLvl - 1) return;
+  if (!confirm(`Точно взяти переможний ${maxLvl} рівень для ${c.name}? Це завершить партію!`)) return;
+
+  updateChar(
+    editingCharId,
+    { level: maxLvl },
+    `🏆 ${c.name} взяв переможний ${maxLvl} рівень!`,
+    { winner: { charId: c.id, name: c.name, avatar: c.avatar, color: c.color, level: maxLvl, power: maxLvl + c.gear } }
+  );
+  $("modal-editor").classList.add("hidden");
+});
+
 $("ed-lvl-minus").addEventListener("click", () => {
   const c = roomData.characters.find((x) => x.id === editingCharId);
   if (c.level > 1) updateChar(editingCharId, { level: c.level - 1 }, `${c.name} втратив рівень (${c.level - 1})`);
@@ -1095,6 +1215,10 @@ $("ed-reassign-btn").addEventListener("click", () => {
   }
 });
 $("ed-delete-btn").addEventListener("click", async () => {
+  if (pinnedCharId === editingCharId) {
+    pinnedCharId = null;
+    localStorage.removeItem("munchkin_pinned_char");
+  }
   const chars = roomData.characters.filter((c) => c.id !== editingCharId);
   await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars });
   $("modal-editor").classList.add("hidden");
