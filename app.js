@@ -17,8 +17,9 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // --- CONSTANTS ---
-const HOST_OFFLINE_TIMEOUT_MS = 90000; // 90 секунд
+const HOST_OFFLINE_TIMEOUT_MS = 90000;
 const PRESENCE_INTERVAL_MS = 25000;
+const BATTLE_WIN_TIMER_MS = 7000; // 7 секунд на піднасрати
 
 const RACES = [
   { id: "Людина", icon: "game-icons:person", color: "text-slate-300" },
@@ -65,10 +66,13 @@ let roomData = null;
 let unsubRoom = null;
 let presenceTimer = null;
 let throneCheckTimer = null;
+let battleTickTimer = null;
 let lastBoardStateHash = "";
 let editingCharId = null;
 let curseTargetId = null;
 let lastSeenDethronedAt = 0;
+let lastSeenInviteTs = 0;
+let battleWinInProgress = false;
 
 let selectedWinLevel = 10;
 let newCharAvatar = AVATARS[0];
@@ -207,6 +211,7 @@ $("btn-create-room").addEventListener("click", async () => {
     winLevel: selectedWinLevel,
     expansions: { exp2 },
     characters: [firstChar],
+    battle: null,
     history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
     presence: { [myClientId]: Date.now() }
   });
@@ -243,6 +248,7 @@ function enterRoom(code) {
   sendPresence();
   presenceTimer = setInterval(sendPresence, PRESENCE_INTERVAL_MS);
   throneCheckTimer = setInterval(checkThroneStatus, 3000);
+  battleTickTimer = setInterval(tickBattleTimer, 150);
 
   unsubRoom = onSnapshot(doc(db, "rooms", code), (snap) => {
     if (!snap.exists()) return;
@@ -269,6 +275,7 @@ async function leaveRoomVoluntarily() {
 
   clearInterval(presenceTimer);
   clearInterval(throneCheckTimer);
+  clearInterval(battleTickTimer);
   if (unsubRoom) unsubRoom();
   unsubRoom = null;
 
@@ -286,6 +293,7 @@ async function leaveRoomVoluntarily() {
   $("game-view").classList.add("hidden");
   $("overlay-throne").classList.add("hidden");
   $("modal-exit").classList.add("hidden");
+  $("modal-battle").classList.add("hidden");
   $("lobby-view").classList.remove("hidden");
   $("return-room-code").textContent = code;
   $("btn-return-room").classList.remove("hidden");
@@ -294,7 +302,6 @@ async function leaveRoomVoluntarily() {
 // --- HOST AUTO-RETURN & THRONE TAKEOVER ---
 async function checkHostAutoReturn() {
   if (!roomData || !currentRoomCode) return;
-  // Якщо повернувся законний оригінальний хост
   if (roomData.originalHostId === myClientId && (roomData.hostId !== myClientId || roomData.hostLeftVoluntarily)) {
     const usurperId = roomData.hostId && roomData.hostId !== myClientId ? roomData.hostId : null;
     const updates = {
@@ -371,11 +378,348 @@ $("btn-grab-crown").addEventListener("click", async () => {
   } catch (_) {}
 });
 
+// --- BATTLE CALCULATOR LOGIC (v5.1) ---
+function getBattleStats(battle) {
+  if (!battle) return null;
+  const chars = roomData?.characters || [];
+  const main = chars.find((c) => c.id === battle.mainCharId);
+  const helper = battle.helperCharId ? chars.find((c) => c.id === battle.helperCharId) : null;
+  if (!main) return null;
+
+  const fighters = helper ? [main, helper] : [main];
+  const basePower = fighters.reduce((sum, f) => sum + (f.level + f.gear), 0);
+  const munchkinPower = basePower + (battle.munchkinMod || 0);
+  const monsterPower = Math.max(1, battle.monsterPower || 1);
+
+  const hasWarrior = fighters.some((f) => (f.classes || []).map(normalizeClass).includes("Воїн"));
+  const helperIsElf = helper ? (helper.races || []).map(normalizeRace).includes("Ельф") : false;
+  const isWinning = hasWarrior ? munchkinPower >= monsterPower : munchkinPower > monsterPower;
+
+  return { main, helper, fighters, munchkinPower, monsterPower, hasWarrior, helperIsElf, isWinning };
+}
+
+function updateBattleBottomBtn() {
+  const b = roomData?.battle;
+  const btn = $("btn-open-battle");
+  const lbl = $("btn-battle-label");
+  if (b && b.active) {
+    lbl.textContent = "Допомогти / Піднасрати";
+    btn.className = "py-3.5 px-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition";
+  } else {
+    lbl.textContent = "У бій!";
+    btn.className = "py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-amber-900/30 transition";
+  }
+}
+
+$("btn-open-battle").addEventListener("click", async () => {
+  if (!roomData) return;
+  // Якщо бій уже йде — просто відкриваємо вікно
+  if (roomData.battle && roomData.battle.active) {
+    renderBattleModal();
+    $("modal-battle").classList.remove("hidden");
+    return;
+  }
+
+  // Починаємо новий бій за свого персонажа
+  const myChar = (roomData.characters || []).find((c) => c.ownerId === myClientId);
+  if (!myChar) return showToast("Спочатку прив'яжи персонажа кнопкою «Це я»", "warn");
+
+  const initialBattle = {
+    active: true,
+    mainCharId: myChar.id,
+    helperCharId: null,
+    munchkinMod: 0,
+    monsterPower: 1,
+    reward: 1,
+    paused: false,
+    timerEnd: Date.now() + BATTLE_WIN_TIMER_MS,
+    helpInvite: null
+  };
+
+  await updateDoc(doc(db, "rooms", currentRoomCode), { battle: initialBattle });
+  pushHistory(`${myChar.name} вступив у бій!`);
+  $("modal-battle").classList.remove("hidden");
+});
+
+$("btn-close-battle-modal").addEventListener("click", () => {
+  $("modal-battle").classList.add("hidden");
+});
+
+function renderBattleModal() {
+  const b = roomData?.battle;
+  if (!b || !b.active) {
+    $("modal-battle").classList.add("hidden");
+    return;
+  }
+  const st = getBattleStats(b);
+  if (!st) return;
+
+  $("battle-munchkin-names").textContent = st.helper ? `${st.main.name} + ${st.helper.name}` : st.main.name;
+  $("battle-munchkin-power").textContent = st.munchkinPower;
+  const mod = b.munchkinMod || 0;
+  $("battle-munchkin-mod-lbl").textContent = `Бонус: ${mod >= 0 ? "+" + mod : mod}`;
+  $("battle-monster-power").textContent = st.monsterPower;
+  $("btn-reward-toggle").textContent = `+${b.reward || 1} ${b.reward === 2 ? "рівні" : "рівень"}`;
+
+  // Теги проклять і класів/рас
+  const tags = [];
+  if (st.hasWarrior) tags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px] font-bold">Воїн: нічия = перемога</span>`);
+  if (st.helperIsElf) tags.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Помічник Ельф (+1 рів.)</span>`);
+  st.fighters.forEach((f) => {
+    if (f.curses?.mirror) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">🪞 Зле дзеркало (${f.name})</span>`);
+    if (f.curses?.chicken) tags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">🐔 Курка (${f.name})</span>`);
+  });
+  $("battle-munchkin-tags").innerHTML = tags.join("");
+
+  // Кнопка запрошення помічника
+  if (st.helper) {
+    $("btn-call-helper").classList.add("hidden");
+  } else {
+    $("btn-call-helper").classList.remove("hidden");
+  }
+
+  // Статус-бар і кнопка перемоги
+  const box = $("battle-status-box");
+  const verdict = $("battle-verdict-text");
+  const diff = st.munchkinPower - st.monsterPower;
+
+  if (st.isWinning) {
+    box.className = "rounded-2xl p-3 border text-center space-y-2 transition bg-emerald-500/10 border-emerald-500/40";
+    verdict.className = "text-sm font-black uppercase tracking-wide text-emerald-300";
+    verdict.textContent = diff === 0 ? "Перемога (Воїн!)" : `Перемога (+${diff})`;
+    $("battle-timer-controls").classList.remove("hidden");
+    $("battle-timer-track").classList.remove("hidden");
+    $("btn-battle-win").disabled = false;
+  } else {
+    box.className = "rounded-2xl p-3 border text-center space-y-2 transition bg-rose-500/10 border-rose-500/40";
+    verdict.className = "text-sm font-black uppercase tracking-wide text-rose-300";
+    verdict.textContent = diff === 0 ? "Нічия (Монстр б'є)" : `Зливаєш (${diff})`;
+    $("battle-timer-controls").classList.add("hidden");
+    $("battle-timer-track").classList.add("hidden");
+    $("btn-battle-win").disabled = true;
+  }
+
+  $("btn-pause-label").textContent = b.paused ? "Продовжити" : "Пауза";
+  lucide.createIcons({ root: $("modal-battle") });
+}
+
+function tickBattleTimer() {
+  const b = roomData?.battle;
+  if (!b || !b.active) return;
+  const st = getBattleStats(b);
+  if (!st || !st.isWinning) return;
+
+  if (b.paused) {
+    $("battle-timer-sec").textContent = "ПАУЗА";
+    $("battle-timer-fill").style.width = "100%";
+    return;
+  }
+
+  const left = Math.max(0, (b.timerEnd || 0) - Date.now());
+  const pct = Math.min(100, (left / BATTLE_WIN_TIMER_MS) * 100);
+  $("battle-timer-sec").textContent = (left / 1000).toFixed(1) + "с";
+  $("battle-timer-fill").style.width = pct + "%";
+
+  if (left <= 0 && !battleWinInProgress) {
+    finishBattleVictory();
+  }
+}
+
+document.querySelectorAll(".battle-mod-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const b = roomData?.battle;
+    if (!b || !b.active) return;
+    const side = btn.dataset.side;
+    const delta = parseInt(btn.dataset.delta, 10);
+
+    const updated = { ...b };
+    if (side === "munchkin") updated.munchkinMod = (updated.munchkinMod || 0) + delta;
+    else updated.monsterPower = Math.max(1, (updated.monsterPower || 1) + delta);
+
+    // Будь-яка зміна в бою скидає таймер на свіжі 7 секунд
+    if (!updated.paused) {
+      updated.timerEnd = Date.now() + BATTLE_WIN_TIMER_MS;
+    }
+
+    await updateDoc(doc(db, "rooms", currentRoomCode), { battle: updated });
+  });
+});
+
+$("btn-reward-toggle").addEventListener("click", async () => {
+  const b = roomData?.battle;
+  if (!b || !b.active) return;
+  const nextReward = (b.reward || 1) === 1 ? 2 : 1;
+  await updateDoc(doc(db, "rooms", currentRoomCode), { "battle.reward": nextReward });
+});
+
+$("btn-battle-pause").addEventListener("click", async () => {
+  const b = roomData?.battle;
+  if (!b || !b.active) return;
+  const nextPaused = !b.paused;
+  const updates = { "battle.paused": nextPaused };
+  // При знятті з паузи таймер завжди починається спочатку (7 сек)
+  if (!nextPaused) updates["battle.timerEnd"] = Date.now() + BATTLE_WIN_TIMER_MS;
+  await updateDoc(doc(db, "rooms", currentRoomCode), updates);
+});
+
+$("btn-battle-flee").addEventListener("click", async () => {
+  const b = roomData?.battle;
+  if (!b || !b.active) return;
+  const st = getBattleStats(b);
+  await updateDoc(doc(db, "rooms", currentRoomCode), { battle: null });
+  if (st) pushHistory(`${st.main.name} змився з бою (Монстр ${st.monsterPower})`);
+  $("modal-battle").classList.add("hidden");
+  showToast("Бій завершено без перемоги", "info");
+});
+
+$("btn-battle-win").addEventListener("click", () => finishBattleVictory());
+
+async function finishBattleVictory() {
+  if (!currentRoomCode || battleWinInProgress) return;
+  battleWinInProgress = true;
+  const ref = doc(db, "rooms", currentRoomCode);
+
+  try {
+    const res = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      if (!d.battle || !d.battle.active) return null;
+
+      const winLvl = d.winLevel || 10;
+      const reward = d.battle.reward || 1;
+      let mainName = "";
+      let elfName = "";
+
+      const updatedChars = (d.characters || []).map((c) => {
+        if (c.id === d.battle.mainCharId) {
+          mainName = c.name;
+          return { ...c, level: Math.min(winLvl, c.level + reward) };
+        }
+        if (d.battle.helperCharId && c.id === d.battle.helperCharId) {
+          const isElf = (c.races || []).map(normalizeRace).includes("Ельф");
+          if (isElf) {
+            elfName = c.name;
+            return { ...c, level: Math.min(winLvl, c.level + 1) };
+          }
+        }
+        return c;
+      });
+
+      const hist = [...(d.history || [])];
+      const time = new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+      const msg = elfName
+        ? `${mainName} переміг у бою (+${reward} рів.)! Помічник Ельф ${elfName} отримав +1 рів.`
+        : `${mainName} переміг у бою (+${reward} рів.)!`;
+      hist.unshift({ time, text: msg });
+      if (hist.length > 50) hist.length = 50;
+
+      tx.update(ref, { characters: updatedChars, battle: null, history: hist });
+      return msg;
+    });
+
+    $("modal-battle").classList.add("hidden");
+    if (res) showToast(res, "success", 4000);
+  } catch (_) {
+  } finally {
+    battleWinInProgress = false;
+  }
+}
+
+// --- CALL FOR HELP & INVITES ---
+$("btn-call-helper").addEventListener("click", () => {
+  const b = roomData?.battle;
+  if (!b) return;
+  const candidates = (roomData.characters || []).filter((c) => c.id !== b.mainCharId);
+  if (!candidates.length) return showToast("Немає кого покликати", "warn");
+
+  $("pick-helper-list").innerHTML = candidates.map((c) => `
+    <button data-char="${c.id}" data-owner="${c.ownerId || ""}" class="w-full p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 hover:border-emerald-500 flex items-center justify-between transition">
+      <div class="flex items-center gap-2.5">
+        <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color:${c.color}"></iconify-icon>
+        <div class="text-left">
+          <div class="font-bold text-white text-sm">${c.name}</div>
+          <div class="text-[11px] text-slate-400">Сила: ${c.level + c.gear}</div>
+        </div>
+      </div>
+      <span class="text-xs font-bold text-emerald-400">Покликати</span>
+    </button>
+  `).join("");
+
+  $("pick-helper-list").querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetCharId = btn.dataset.char;
+      const targetOwnerId = btn.dataset.owner;
+      const main = roomData.characters.find((x) => x.id === b.mainCharId);
+
+      // Якщо персонаж не прив'язаний до телефону — додаємо одразу
+      if (!targetOwnerId) {
+        await updateDoc(doc(db, "rooms", currentRoomCode), {
+          "battle.helperCharId": targetCharId,
+          "battle.timerEnd": Date.now() + BATTLE_WIN_TIMER_MS
+        });
+        showToast("Помічника додано в бій!", "success");
+      } else {
+        await updateDoc(doc(db, "rooms", currentRoomCode), {
+          "battle.helpInvite": {
+            toCharId: targetCharId,
+            toOwnerId: targetOwnerId,
+            fromName: main?.name || "Гравець",
+            ts: Date.now()
+          }
+        });
+        showToast("Запрошення надіслано!", "info");
+      }
+      $("modal-pick-helper").classList.add("hidden");
+    });
+  });
+
+  $("modal-pick-helper").classList.remove("hidden");
+});
+
+function checkHelpInvite() {
+  const inv = roomData?.battle?.helpInvite;
+  if (!inv || inv.toOwnerId !== myClientId || inv.ts === lastSeenInviteTs) return;
+  if (Date.now() - inv.ts > 30000) return;
+
+  lastSeenInviteTs = inv.ts;
+  $("help-invite-text").textContent = `${inv.fromName} кличе тебе на допомогу в бій!`;
+  $("modal-help-invite").classList.remove("hidden");
+}
+
+$("btn-invite-accept").addEventListener("click", async () => {
+  const inv = roomData?.battle?.helpInvite;
+  if (!inv) return $("modal-help-invite").classList.add("hidden");
+  await updateDoc(doc(db, "rooms", currentRoomCode), {
+    "battle.helperCharId": inv.toCharId,
+    "battle.helpInvite": null,
+    "battle.timerEnd": Date.now() + BATTLE_WIN_TIMER_MS
+  });
+  $("modal-help-invite").classList.add("hidden");
+  renderBattleModal();
+  $("modal-battle").classList.remove("hidden");
+});
+
+$("btn-invite-decline").addEventListener("click", async () => {
+  await updateDoc(doc(db, "rooms", currentRoomCode), { "battle.helpInvite": null });
+  $("modal-help-invite").classList.add("hidden");
+});
+
 // --- ROOM UPDATE & RENDER (ZERO FLICKER) ---
 function handleRoomUpdate() {
   checkHostAutoReturn();
   checkDethronedNotice();
   checkThroneStatus();
+  updateBattleBottomBtn();
+  checkHelpInvite();
+
+  if (roomData.battle && roomData.battle.active) {
+    if (!$("modal-battle").classList.contains("hidden")) {
+      renderBattleModal();
+    }
+  } else {
+    $("modal-battle").classList.add("hidden");
+  }
 
   const online = getOnlineClients();
   $("online-count").textContent = online.length;
@@ -389,7 +733,6 @@ function handleRoomUpdate() {
     $("btn-reset-game").classList.add("hidden");
   }
 
-  // Перемальовуємо табло ТІЛЬКИ якщо змінилися персонажі, winLevel або hostId (ігноруємо presence та history!)
   const boardHash = JSON.stringify({
     chars: roomData.characters,
     winLevel: roomData.winLevel,
@@ -500,11 +843,9 @@ function renderEditor() {
   $("ed-name-input").value = c.name;
   $("ed-avatar-preview").innerHTML = `<iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>`;
 
-  // Sex
   $("ed-sex-m").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex !== "f" ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
   $("ed-sex-f").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex === "f" ? "bg-pink-500/20 border-pink-500 text-pink-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
 
-  // Races
   $("ed-halfbreed").checked = !!c.halfBreed;
   const activeRaces = (c.races || ["Людина"]).map(normalizeRace);
   const availRaces = RACES.filter((r) => !r.exp || roomData.expansions?.exp2);
@@ -517,7 +858,6 @@ function renderEditor() {
     b.addEventListener("click", () => toggleRace(b.dataset.race));
   });
 
-  // Classes
   $("ed-supermunchkin").checked = !!c.superMunchkin;
   const activeClasses = (c.classes || []).map(normalizeClass);
   $("ed-classes-grid").innerHTML = CLASSES.map((cl) => `
@@ -529,11 +869,9 @@ function renderEditor() {
     b.addEventListener("click", () => toggleClass(b.dataset.class));
   });
 
-  // Curses
   $("ed-curse-chicken").className = `py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.chicken ? "bg-amber-500/20 border-amber-500 text-amber-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
   $("ed-curse-mirror").className = `py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition ${c.curses?.mirror ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-800 text-slate-400"}`;
 
-  // Avatars & Colors
   $("ed-avatars-grid").innerHTML = AVATARS.map((av) => `
     <button data-av="${av}" class="avatar-btn ${c.avatar === av ? "selected" : ""}">
       <iconify-icon icon="${av}" class="text-xl"></iconify-icon>
@@ -550,7 +888,6 @@ function renderEditor() {
     b.addEventListener("click", () => updateChar(editingCharId, { color: b.dataset.col }));
   });
 
-  // Host Controls
   if (isHost()) {
     $("ed-host-controls").classList.remove("hidden");
     const online = getOnlineClients();
@@ -829,7 +1166,7 @@ $("btn-reset-game").addEventListener("click", async () => {
   const resetChars = roomData.characters.map((c) => ({
     ...c, level: 1, gear: 0, races: ["Людина"], halfBreed: false, classes: [], superMunchkin: false, curses: { chicken: false, mirror: false }
   }));
-  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: resetChars });
+  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: resetChars, battle: null });
   pushHistory("Хост почав нову партію (усіх скинуто до 1 рівня)");
   showToast("Нова партія розпочата!", "success");
 });
