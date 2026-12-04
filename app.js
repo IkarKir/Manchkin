@@ -120,6 +120,11 @@ function normalizeClass(c) {
   return c;
 }
 
+function isCharOrc(c) {
+  if (!hasExp2() || !c) return false;
+  return (c.races || []).map(normalizeRace).includes("Орк");
+}
+
 function showToast(msg, type = "info", duration = 3000) {
   const colors = {
     info: "bg-slate-800 border-slate-600 text-white",
@@ -202,7 +207,7 @@ function initLobby() {
   if (urlCode && urlCode.length === 4) {
     joinRoom(urlCode.toUpperCase());
   }
-  lucide.createIcons();
+  if (window.lucide) lucide.createIcons();
 }
 
 $("win-10-btn").addEventListener("click", () => {
@@ -295,7 +300,7 @@ function enterRoom(code) {
     handleRoomUpdate();
   });
 
-  lucide.createIcons({ root: $("game-view") });
+  if (window.lucide) lucide.createIcons({ root: $("game-view") });
 }
 
 async function sendPresence() {
@@ -363,7 +368,7 @@ function checkWinnerOverlay() {
   }
 
   $("overlay-winner").classList.remove("hidden");
-  lucide.createIcons({ root: $("overlay-winner") });
+  if (window.lucide) lucide.createIcons({ root: $("overlay-winner") });
 }
 
 $("next-win-10-btn").addEventListener("click", () => {
@@ -526,7 +531,9 @@ function getBattleStats(battle) {
   const helperIsElf = helper ? (helper.races || []).map(normalizeRace).includes("Ельф") : false;
   const isWinning = hasWarrior ? munchkinPower >= monsterPower : munchkinPower > monsterPower;
 
-  return { main, helper, fighters, munchkinPower, monsterPower, hasWarrior, helperIsElf, isWinning };
+  const soloOrcTenPlus = !helper && isCharOrc(main) && ((munchkinPower - monsterPower) >= 10);
+
+  return { main, helper, fighters, munchkinPower, monsterPower, hasWarrior, helperIsElf, isWinning, soloOrcTenPlus };
 }
 
 function getBattleRemainingMs(battle) {
@@ -615,6 +622,7 @@ function renderBattleModal() {
 
   const tags = [];
   if (st.hasWarrior) tags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px] font-bold">Воїн: нічия = перемога</span>`);
+  if (st.soloOrcTenPlus) tags.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Орк соло +10: +1 доп. рів.</span>`);
   if (st.helperIsElf) tags.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Помічник Ельф (+1 рів.)</span>`);
   st.fighters.forEach((f) => {
     if (f.curses?.mirror) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">🪞 Зле дзеркало (${f.name})</span>`);
@@ -647,7 +655,7 @@ function renderBattleModal() {
   }
 
   $("btn-pause-label").textContent = b.paused ? "Продовжити" : "Пауза";
-  lucide.createIcons({ root: $("modal-battle") });
+  if (window.lucide) lucide.createIcons({ root: $("modal-battle") });
 }
 
 function tickBattleTimer() {
@@ -690,10 +698,9 @@ document.querySelectorAll(".battle-mod-btn").forEach((btn) => {
       updated.lastAction = `${actor} ${delta > 0 ? "підкинув монстру" : "зняв з монстра"} ${delta > 0 ? "+" + delta : delta}`;
     }
 
-    if (!updated.paused) {
-      updated.timerEnd = new Date(nowSynced() + BATTLE_WIN_TIMER_MS);
-    }
+    updated.paused = false;
     updated.pausedRemainingMs = BATTLE_WIN_TIMER_MS;
+    updated.timerEnd = new Date(nowSynced() + BATTLE_WIN_TIMER_MS);
 
     await updateDoc(doc(db, "rooms", currentRoomCode), {
       battle: updated,
@@ -708,6 +715,9 @@ $("btn-reward-toggle").addEventListener("click", async () => {
   const nextReward = (b.reward || 1) === 1 ? 2 : 1;
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     "battle.reward": nextReward,
+    "battle.paused": false,
+    "battle.pausedRemainingMs": BATTLE_WIN_TIMER_MS,
+    "battle.timerEnd": new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
     serverPulseAt: serverTimestamp()
   });
 });
@@ -716,17 +726,16 @@ $("btn-battle-pause").addEventListener("click", async () => {
   const b = roomData?.battle;
   if (!b || !b.active) return;
   if (!b.paused) {
-    const rem = getBattleRemainingMs(b);
     await updateDoc(doc(db, "rooms", currentRoomCode), {
       "battle.paused": true,
-      "battle.pausedRemainingMs": rem,
+      "battle.pausedRemainingMs": BATTLE_WIN_TIMER_MS,
       serverPulseAt: serverTimestamp()
     });
   } else {
-    const rem = b.pausedRemainingMs ?? BATTLE_WIN_TIMER_MS;
     await updateDoc(doc(db, "rooms", currentRoomCode), {
       "battle.paused": false,
-      "battle.timerEnd": new Date(nowSynced() + rem),
+      "battle.pausedRemainingMs": BATTLE_WIN_TIMER_MS,
+      "battle.timerEnd": new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
       serverPulseAt: serverTimestamp()
     });
   }
@@ -766,13 +775,26 @@ async function finishBattleVictory(fromTimer = false) {
         if (!endMs || (pulseMs - endMs) < 0) return null;
       }
 
+      const chars = d.characters || [];
+      const main = chars.find((c) => c.id === d.battle.mainCharId);
+      const helper = d.battle.helperCharId ? chars.find((c) => c.id === d.battle.helperCharId) : null;
+      if (!main) return null;
+
+      const fighters = helper ? [main, helper] : [main];
+      const basePower = fighters.reduce((sum, f) => sum + (f.level + f.gear), 0);
+      const munchkinPower = basePower + (d.battle.munchkinMod || 0);
+      const monsterPower = Math.max(1, d.battle.monsterPower || 1);
+      const axeActive = !!d.expansions?.exp2;
+      const mainIsOrc = axeActive && (main.races || []).map(normalizeRace).includes("Орк");
+      const orcBonus = (!helper && mainIsOrc && ((munchkinPower - monsterPower) >= 10)) ? 1 : 0;
+
       const winLvl = d.winLevel || 10;
-      const reward = d.battle.reward || 1;
+      const reward = (d.battle.reward || 1) + orcBonus;
       let mainName = "";
       let elfName = "";
       let winnerObj = null;
 
-      const updatedChars = (d.characters || []).map((c) => {
+      const updatedChars = chars.map((c) => {
         if (c.id === d.battle.mainCharId) {
           mainName = c.name;
           const newLvl = Math.min(winLvl, c.level + reward);
@@ -797,9 +819,10 @@ async function finishBattleVictory(fromTimer = false) {
 
       const hist = [...(d.history || [])];
       const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+      const orcNote = orcBonus > 0 ? " (Орк соло +10)" : "";
       const msg = elfName
-        ? `${mainName} переміг у бою (+${reward} рів.)! Помічник Ельф ${elfName} отримав +1 рів.`
-        : `${mainName} переміг у бою (+${reward} рів.)!`;
+        ? `${mainName} переміг у бою (+${reward} рів.${orcNote})! Помічник Ельф ${elfName} отримав +1 рів.`
+        : `${mainName} переміг у бою (+${reward} рів.${orcNote})!`;
       hist.unshift({ time, text: msg });
       if (hist.length > 50) hist.length = 50;
 
@@ -852,6 +875,8 @@ $("btn-call-helper").addEventListener("click", () => {
       if (!targetOwnerId) {
         await updateDoc(doc(db, "rooms", currentRoomCode), {
           "battle.helperCharId": targetCharId,
+          "battle.paused": false,
+          "battle.pausedRemainingMs": BATTLE_WIN_TIMER_MS,
           "battle.timerEnd": new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
           serverPulseAt: serverTimestamp()
         });
@@ -890,6 +915,8 @@ $("btn-invite-accept").addEventListener("click", async () => {
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     "battle.helperCharId": inv.toCharId,
     "battle.helpInvite": null,
+    "battle.paused": false,
+    "battle.pausedRemainingMs": BATTLE_WIN_TIMER_MS,
     "battle.timerEnd": new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
     serverPulseAt: serverTimestamp()
   });
@@ -1040,7 +1067,7 @@ function renderBoard() {
     `;
   }).join("");
 
-  lucide.createIcons({ root: container });
+  if (window.lucide) lucide.createIcons({ root: container });
 
   container.querySelectorAll(".btn-claim").forEach((btn) => {
     btn.addEventListener("click", async (e) => {
@@ -1158,7 +1185,7 @@ function renderEditor() {
     $("ed-host-controls").classList.add("hidden");
   }
 
-  lucide.createIcons({ root: $("modal-editor") });
+  if (window.lucide) lucide.createIcons({ root: $("modal-editor") });
 }
 
 async function updateChar(cid, patch, historyMsg = null, extraRoomPatch = {}) {
@@ -1380,6 +1407,7 @@ $("btn-open-curse").addEventListener("click", () => {
   $("curse-modal-title").textContent = "Кого проклинаємо?";
   $("curse-step-1").classList.remove("hidden");
   $("curse-step-2").classList.add("hidden");
+  $("btn-orc-resist-curse").classList.add("hidden");
 
   if (hasExp2()) $("curse-choice-hands").classList.remove("hidden");
   else $("curse-choice-hands").classList.add("hidden");
@@ -1398,16 +1426,45 @@ $("btn-open-curse").addEventListener("click", () => {
       $("curse-modal-title").textContent = `Проклясти: ${t?.name}`;
       $("curse-step-1").classList.add("hidden");
       $("curse-step-2").classList.remove("hidden");
+
+      if (isCharOrc(t)) {
+        $("btn-orc-resist-curse").classList.remove("hidden");
+      } else {
+        $("btn-orc-resist-curse").classList.add("hidden");
+      }
     });
   });
 
   $("modal-curse").classList.remove("hidden");
 });
 
+$("btn-orc-resist-curse").addEventListener("click", async () => {
+  const target = roomData.characters.find((x) => x.id === curseTargetId);
+  if (!target || !isCharOrc(target)) return;
+  const actor = getClientDisplayName(myClientId);
+  const nextLvl = Math.max(1, target.level - 1);
+  const lostLvl = target.level > 1;
+
+  await updateChar(
+    curseTargetId,
+    { level: nextLvl },
+    lostLvl
+      ? `${target.name} (Орк) скинув рівень до ${nextLvl} і проігнорував прокляття від ${actor}!`
+      : `${target.name} (Орк) проігнорував прокляття від ${actor} (рівень вже 1)!`
+  );
+
+  $("modal-curse").classList.add("hidden");
+  showToast(
+    lostLvl ? `${target.name} скинув 1 рівень і проігнорував прокляття!` : `${target.name} проігнорував прокляття!`,
+    "success"
+  );
+});
+
 $("curse-back-btn").addEventListener("click", () => {
   $("curse-modal-title").textContent = "Кого проклинаємо?";
   $("curse-step-1").classList.remove("hidden");
   $("curse-step-2").classList.add("hidden");
+  $("btn-orc-resist-curse").classList.add("hidden");
 });
 
 document.querySelectorAll(".curse-choice-btn").forEach((btn) => {
