@@ -207,6 +207,7 @@ $("btn-create-room").addEventListener("click", async () => {
     ownerId: myClientId,
     level: 1,
     gear: 0,
+    wins: 0,
     sex: "m",
     races: ["Людина"],
     halfBreed: false,
@@ -227,7 +228,6 @@ $("btn-create-room").addEventListener("click", async () => {
     characters: [firstChar],
     battle: null,
     winner: null,
-    championCharId: null,
     lastDice: null,
     history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
     presence: { [myClientId]: Date.now() }
@@ -395,26 +395,30 @@ $("next-win-20-btn").addEventListener("click", () => {
 
 $("btn-start-next-game").addEventListener("click", async () => {
   if (!isHost() || !roomData) return;
-  const champId = roomData.winner?.charId || roomData.championCharId || null;
-  const resetChars = (roomData.characters || []).map((c) => ({
-    ...c,
-    level: 1,
-    gear: 0,
-    races: ["Людина"],
-    halfBreed: false,
-    classes: [],
-    superMunchkin: false,
-    curses: { chicken: false, mirror: false, tinyHands: false }
-  }));
+  const winCharId = roomData.winner?.charId || null;
+
+  const resetChars = (roomData.characters || []).map((c) => {
+    const nextWins = c.id === winCharId ? (c.wins || 0) + 1 : (c.wins || 0);
+    return {
+      ...c,
+      wins: nextWins,
+      level: 1,
+      gear: 0,
+      races: ["Людина"],
+      halfBreed: false,
+      classes: [],
+      superMunchkin: false,
+      curses: { chicken: false, mirror: false, tinyHands: false }
+    };
+  });
 
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     characters: resetChars,
     winLevel: nextWinLevel,
     battle: null,
-    winner: null,
-    championCharId: champId
+    winner: null
   });
-  pushHistory(`Нова партія (до ${nextWinLevel} рівня)! Чемпіон минулої гри отримує корону.`);
+  pushHistory(`Нова партія (до ${nextWinLevel} рівня)!`);
   showToast(`Нова партія до ${nextWinLevel} рівня!`, "success");
 });
 
@@ -874,7 +878,6 @@ function handleRoomUpdate() {
     chars: roomData.characters,
     winLevel: roomData.winLevel,
     hostId: roomData.hostId,
-    championCharId: roomData.championCharId,
     pinnedCharId
   });
 
@@ -889,7 +892,6 @@ function handleRoomUpdate() {
 
 function getSortedCharacters() {
   const chars = [...(roomData.characters || [])];
-  // Сортування за рівнем (при рівному рівні — за силою)
   chars.sort((a, b) => (b.level - a.level) || ((b.level + b.gear) - (a.level + a.gear)));
   if (pinnedCharId) {
     const idx = chars.findIndex((c) => c.id === pinnedCharId);
@@ -911,11 +913,15 @@ function renderBoard() {
     const isMine = c.ownerId === myClientId;
     const canEdit = isMine || isHost();
     const isPinned = pinnedCharId === c.id;
-    const isChamp = roomData.championCharId && roomData.championCharId === c.id;
+    const winsCount = Math.max(0, c.wins || 0);
     const races = (c.races || ["Людина"]).map(normalizeRace).join(" / ");
     const classes = (c.classes || []).length ? c.classes.map(normalizeClass).join(" / ") : "Без класу";
     const sexIcon = c.sex === "f" ? "♀" : "♂";
     const sexColor = c.sex === "f" ? "text-pink-400" : "text-sky-400";
+
+    const crownsHtml = winsCount > 0
+      ? `<span class="inline-flex items-center gap-0.5 text-amber-400">${Array.from({ length: winsCount }, () => `<iconify-icon icon="game-icons:crown" class="text-sm"></iconify-icon>`).join("")}</span>`
+      : "";
 
     const curseBadges = [];
     if (c.curses?.chicken) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:rooster"></iconify-icon>Курка</span>`);
@@ -923,20 +929,19 @@ function renderBoard() {
     if (c.curses?.tinyHands) curseBadges.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold flex items-center gap-1"><iconify-icon icon="game-icons:hand"></iconify-icon>Руцята</span>`);
 
     return `
-      <div data-char-id="${c.id}" class="char-card relative overflow-hidden rounded-2xl bg-[#111827] border border-slate-800/90 p-3.5 transition ${isChamp ? "champion-card" : ""} ${canEdit ? "cursor-pointer hover:border-slate-600 active:scale-[0.99]" : ""}" style="${isChamp ? "" : `border-left: 4px solid ${c.color || "#f59e0b"}`}">
+      <div data-char-id="${c.id}" class="char-card relative overflow-hidden rounded-2xl bg-[#111827] border border-slate-800/90 p-3.5 transition ${canEdit ? "cursor-pointer hover:border-slate-600 active:scale-[0.99]" : ""}" style="border-left: 4px solid ${c.color || "#f59e0b"}">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
-            <div class="relative w-12 h-12 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-center shrink-0 ${isChamp ? "champion-avatar-ring" : ""}">
-              ${isChamp ? `<iconify-icon icon="game-icons:crown" class="absolute -top-3.5 left-1/2 -translate-x-1/2 text-lg text-amber-400 icon-glow-amber"></iconify-icon>` : ""}
+            <div class="relative w-12 h-12 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-center shrink-0">
               <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>
               <span class="absolute -top-1.5 -left-1.5 px-1.5 py-0.5 rounded-md bg-slate-900 border border-slate-700 text-[10px] font-black text-slate-300">#${idx + 1}</span>
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-black text-white text-base truncate">${c.name}</span>
+                ${crownsHtml}
                 <span class="${sexColor} font-bold text-sm">${sexIcon}</span>
                 ${isPinned ? `<span class="px-1.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[9px] font-black uppercase flex items-center gap-0.5"><i data-lucide="pin" class="w-2.5 h-2.5"></i>Закріплено</span>` : ""}
-                ${isChamp ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-black uppercase">Чемпіон</span>` : ""}
                 ${isMine ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">ТИ</span>` : ""}
               </div>
               <div class="text-xs text-slate-400 truncate mt-0.5">${races} • ${classes}</div>
@@ -984,6 +989,7 @@ function renderBoard() {
       if (!c) return;
       if (c.ownerId !== myClientId && !isHost()) return;
       editingCharId = cid;
+      $("ed-win-confirm-box").classList.add("hidden");
       renderEditor();
       $("modal-editor").classList.remove("hidden");
     });
@@ -1013,10 +1019,12 @@ function renderEditor() {
 
   // Guard button at maxLvl - 1
   if (c.level === maxLvl - 1) {
-    $("ed-win-lvl-btn").classList.remove("hidden");
+    $("ed-win-guard-box").classList.remove("hidden");
     $("ed-win-lvl-label").textContent = `Взяти переможний ${maxLvl} рівень!`;
+    $("ed-win-confirm-text").textContent = `Взяти переможний ${maxLvl} рівень для ${c.name} і завершити партію?`;
   } else {
-    $("ed-win-lvl-btn").classList.add("hidden");
+    $("ed-win-guard-box").classList.add("hidden");
+    $("ed-win-confirm-box").classList.add("hidden");
   }
 
   $("ed-sex-m").className = `px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${c.sex !== "f" ? "bg-sky-500/20 border-sky-500 text-sky-300" : "bg-slate-900 border-slate-700 text-slate-400"}`;
@@ -1128,7 +1136,6 @@ async function toggleClass(classId) {
   await updateChar(editingCharId, { classes });
 }
 
-// Захист від випадкового кліку: "+" піднімає максимум до (winLevel - 1)
 $("ed-lvl-plus").addEventListener("click", () => {
   const c = roomData.characters.find((x) => x.id === editingCharId);
   const cap = (roomData.winLevel || 10) - 1;
@@ -1138,20 +1145,27 @@ $("ed-lvl-plus").addEventListener("click", () => {
   }
 });
 
-// Окрема кнопка взяття переможного рівня (з предфінального рівня)
 $("ed-win-lvl-btn").addEventListener("click", () => {
+  $("ed-win-confirm-box").classList.toggle("hidden");
+});
+
+$("ed-win-confirm-no").addEventListener("click", () => {
+  $("ed-win-confirm-box").classList.add("hidden");
+});
+
+$("ed-win-confirm-yes").addEventListener("click", () => {
   const c = roomData.characters.find((x) => x.id === editingCharId);
   const maxLvl = roomData.winLevel || 10;
   if (!c || c.level !== maxLvl - 1) return;
-  if (!confirm(`Точно взяти переможний ${maxLvl} рівень для ${c.name}? Це завершить партію!`)) return;
+  $("ed-win-confirm-box").classList.add("hidden");
+  $("modal-editor").classList.add("hidden");
 
   updateChar(
     editingCharId,
     { level: maxLvl },
-    `🏆 ${c.name} взяв переможний ${maxLvl} рівень!`,
+    `${c.name} взяв переможний ${maxLvl} рівень!`,
     { winner: { charId: c.id, name: c.name, avatar: c.avatar, color: c.color, level: maxLvl, power: maxLvl + c.gear } }
   );
-  $("modal-editor").classList.add("hidden");
 });
 
 $("ed-lvl-minus").addEventListener("click", () => {
@@ -1262,6 +1276,7 @@ $("btn-save-new-char").addEventListener("click", async () => {
     ownerId: hasOwn ? null : myClientId,
     level: 1,
     gear: 0,
+    wins: 0,
     sex: "m",
     races: ["Людина"],
     halfBreed: false,
