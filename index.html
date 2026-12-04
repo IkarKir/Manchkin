@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Манчкін Трекер v5.0.4</title>
+  <title>Манчкін Трекер v5.1</title>
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -35,7 +35,7 @@
             <p class="text-xs text-slate-400 mt-1">Онлайн-табло для компанії</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.0.4</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1</span>
       </div>
 
       <!-- Return to last room -->
@@ -160,13 +160,146 @@
       <div id="board-list" class="space-y-3"></div>
     </main>
 
-    <!-- Bottom Action Bar -->
+    <!-- Bottom Action Bar (Battle + Curse) -->
     <div class="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/95 to-transparent pt-4 pb-4 px-4">
-      <div class="max-w-xl mx-auto">
-        <button id="btn-open-curse" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 hover:brightness-110 active:scale-[0.99] text-white font-black text-base flex items-center justify-center gap-2.5 shadow-xl shadow-purple-900/40 transition">
-          <iconify-icon icon="game-icons:skull-crossed-bones" class="text-xl"></iconify-icon>
+      <div class="max-w-xl mx-auto grid grid-cols-2 gap-2.5">
+        <button id="btn-open-battle" class="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-amber-900/30 transition">
+          <iconify-icon icon="game-icons:crossed-swords" class="text-xl shrink-0"></iconify-icon>
+          <span id="btn-battle-label" class="truncate">У бій!</span>
+        </button>
+        <button id="btn-open-curse" class="py-3.5 px-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 hover:brightness-110 active:scale-[0.99] text-white font-black text-sm flex items-center justify-center gap-2 shadow-xl shadow-purple-900/40 transition">
+          <iconify-icon icon="game-icons:skull-crossed-bones" class="text-xl shrink-0"></iconify-icon>
           <span>Проклясти</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BATTLE CALCULATOR -->
+  <div id="modal-battle" class="modal-backdrop hidden">
+    <div class="modal-card max-w-md w-full max-h-[92vh] overflow-y-auto p-4 space-y-3.5 border-amber-500/30">
+      <!-- Header -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <iconify-icon icon="game-icons:swords-emblem" class="text-2xl text-amber-400 icon-glow-amber"></iconify-icon>
+          <h2 class="text-lg font-black text-white tracking-tight">Калькулятор бою</h2>
+        </div>
+        <button id="btn-close-battle-modal" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Status & 7s Timer Bar -->
+      <div id="battle-status-box" class="rounded-2xl p-3 border text-center space-y-2 transition">
+        <div class="flex items-center justify-between gap-2">
+          <span id="battle-verdict-text" class="text-sm font-black uppercase tracking-wide">Бій триває</span>
+          <div id="battle-timer-controls" class="hidden flex items-center gap-2">
+            <span id="battle-timer-sec" class="font-mono font-black text-base text-amber-300">7.0с</span>
+            <button id="btn-battle-pause" class="px-2.5 py-1 rounded-lg bg-slate-900/80 border border-slate-700 text-xs font-bold text-white flex items-center gap-1 hover:border-amber-400">
+              <i data-lucide="pause" class="w-3.5 h-3.5"></i> <span id="btn-pause-label">Пауза</span>
+            </button>
+          </div>
+        </div>
+        <div id="battle-timer-track" class="hidden w-full h-1.5 bg-slate-900/80 rounded-full overflow-hidden">
+          <div id="battle-timer-fill" class="h-full bg-emerald-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- MUNCHKINS SIDE -->
+      <div class="bg-[#0b0f19] border border-emerald-500/30 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Манчкіни</div>
+            <div id="battle-munchkin-names" class="text-sm font-black text-white truncate">Гравець</div>
+            <div id="battle-munchkin-tags" class="flex flex-wrap gap-1 mt-1"></div>
+          </div>
+          <div class="text-right shrink-0">
+            <div id="battle-munchkin-power" class="text-4xl font-black text-emerald-400 leading-none">1</div>
+            <div id="battle-munchkin-mod-lbl" class="text-[11px] font-bold text-slate-400 mt-0.5">Бонус: 0</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button data-side="munchkin" data-delta="-5" class="battle-mod-btn mod-neg">-5</button>
+          <button data-side="munchkin" data-delta="-3" class="battle-mod-btn mod-neg">-3</button>
+          <button data-side="munchkin" data-delta="-1" class="battle-mod-btn mod-neg">-1</button>
+          <button data-side="munchkin" data-delta="1" class="battle-mod-btn mod-pos">+1</button>
+          <button data-side="munchkin" data-delta="3" class="battle-mod-btn mod-pos">+3</button>
+          <button data-side="munchkin" data-delta="5" class="battle-mod-btn mod-pos">+5</button>
+        </div>
+        <button id="btn-call-helper" class="w-full py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> Покликати на допомогу
+        </button>
+      </div>
+
+      <!-- EPIC VS EMBLEM -->
+      <div class="relative flex items-center justify-center py-1">
+        <div class="h-px bg-gradient-to-r from-transparent via-amber-500/40 to-transparent w-full absolute"></div>
+        <div class="vs-emblem relative z-10 flex items-center justify-center">
+          <iconify-icon icon="game-icons:crossed-swords" class="vs-swords text-4xl"></iconify-icon>
+          <span class="vs-text">VS</span>
+        </div>
+      </div>
+
+      <!-- MONSTERS SIDE -->
+      <div class="bg-[#0b0f19] border border-rose-500/30 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Монстри</div>
+            <div class="flex items-center gap-1.5 mt-1">
+              <span class="text-[11px] text-slate-400 font-semibold">Нагорода:</span>
+              <button id="btn-reward-toggle" class="px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-black">+1 рівень</button>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div id="battle-monster-power" class="text-4xl font-black text-rose-400 leading-none">1</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-6 gap-1.5">
+          <button data-side="monster" data-delta="-5" class="battle-mod-btn mod-neg">-5</button>
+          <button data-side="monster" data-delta="-3" class="battle-mod-btn mod-neg">-3</button>
+          <button data-side="monster" data-delta="-1" class="battle-mod-btn mod-neg">-1</button>
+          <button data-side="monster" data-delta="1" class="battle-mod-btn mod-pos">+1</button>
+          <button data-side="monster" data-delta="3" class="battle-mod-btn mod-pos">+3</button>
+          <button data-side="monster" data-delta="5" class="battle-mod-btn mod-pos">+5</button>
+        </div>
+      </div>
+
+      <!-- Finish Buttons -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-battle-flee" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+          <iconify-icon icon="game-icons:run" class="text-base"></iconify-icon> Змивка / Злив
+        </button>
+        <button id="btn-battle-win" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:pointer-events-none text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="trophy" class="w-4 h-4"></i> Забрати перемогу
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PICK HELPER -->
+  <div id="modal-pick-helper" class="modal-backdrop hidden">
+    <div class="modal-card max-w-sm w-full p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-black text-white">Кого покликати в бій?</h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="pick-helper-list" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: INCOMING HELP INVITE -->
+  <div id="modal-help-invite" class="modal-backdrop hidden">
+    <div class="modal-card max-w-xs w-full p-5 text-center space-y-4 border-emerald-500/40">
+      <div class="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+        <iconify-icon icon="game-icons:shaking-hands" class="text-3xl"></iconify-icon>
+      </div>
+      <div>
+        <h2 class="text-lg font-black text-white">Клич про допомогу!</h2>
+        <p id="help-invite-text" class="text-xs text-slate-300 mt-1">Гравець кличе тебе в бій.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btn-invite-decline" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm">Відмовити</button>
+        <button id="btn-invite-accept" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">Допомогти!</button>
       </div>
     </div>
   </div>
@@ -436,7 +569,7 @@
     </div>
   </div>
 
-  <!-- MODAL: EXIT CONFIRMATION (Варіант В) -->
+  <!-- MODAL: EXIT CONFIRMATION -->
   <div id="modal-exit" class="modal-backdrop hidden">
     <div class="modal-card max-w-xs w-full p-5 text-center space-y-4">
       <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
@@ -450,7 +583,7 @@
     </div>
   </div>
 
-  <!-- OVERLAY: THRONE IS EMPTY (HOST TAKEOVER) -->
+  <!-- OVERLAY: THRONE IS EMPTY -->
   <div id="overlay-throne" class="fixed inset-0 z-[90] bg-[#0b0f19]/95 backdrop-blur-md hidden flex items-center justify-center p-6">
     <div class="max-w-sm w-full text-center space-y-6">
       <div class="w-24 h-24 rounded-3xl bg-amber-500/15 border-2 border-amber-500/50 flex items-center justify-center mx-auto animate-bounce shadow-2xl shadow-amber-500/20">
