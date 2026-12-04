@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Манчкін Трекер v5.1.5</title>
+  <title>Манчкін Трекер v5.1.6</title>
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -14,7 +14,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <link rel="stylesheet" href="./style.css?v=5.1.5" />
+  <link rel="stylesheet" href="./style.css?v=5.1.6" />
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen antialiased selection:bg-amber-500/30">
 
@@ -35,7 +35,7 @@
             <p class="text-xs text-slate-400 mt-1">Онлайн-табло для компанії</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.5</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.6</span>
       </div>
 
       <!-- Return to last room -->
@@ -505,6 +505,13 @@
       </div>
       <div id="curse-step-1" class="space-y-2 max-h-72 overflow-y-auto"></div>
       <div id="curse-step-2" class="hidden space-y-2.5">
+        <button id="btn-orc-resist-curse" class="hidden w-full p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/50 hover:bg-emerald-900/60 flex items-center gap-3 text-left transition">
+          <iconify-icon icon="game-icons:orc-head" class="text-2xl text-emerald-400 shrink-0"></iconify-icon>
+          <div>
+            <div class="font-black text-emerald-300 text-sm">Орк: скинути 1 рівень та ігнорувати</div>
+            <div class="text-xs text-emerald-200/80">Жертва втрачає 1 рівень (мін. 1) і прокляття не діє</div>
+          </div>
+        </button>
         <button data-curse="sex" class="curse-choice-btn w-full p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-700 hover:border-fuchsia-500 flex items-center gap-3 text-left transition">
           <iconify-icon icon="game-icons:transgender" class="text-2xl text-fuchsia-400 shrink-0"></iconify-icon>
           <div><div class="font-bold text-white text-sm">Зміна статі</div><div class="text-xs text-slate-400">Змінює стать персонажа (наступний бій -5)</div></div>
@@ -686,6 +693,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=5.1.5"></script>
+  <script type="module" src="./app.js?v=5.1.6"></script>
 </body>
 </html>
