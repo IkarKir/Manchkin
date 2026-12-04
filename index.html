@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Манчкін Трекер v5.1.2</title>
+  <title>Манчкін Трекер v5.1.3</title>
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -14,7 +14,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <link rel="stylesheet" href="./style.css?v=5.1.2" />
+  <link rel="stylesheet" href="./style.css?v=5.1.3" />
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen antialiased selection:bg-amber-500/30">
 
@@ -35,7 +35,7 @@
             <p class="text-xs text-slate-400 mt-1">Онлайн-табло для компанії</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.2</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.3</span>
       </div>
 
       <!-- Return to last room -->
@@ -197,7 +197,7 @@
 
   <!-- MODAL: BATTLE CALCULATOR -->
   <div id="modal-battle" class="modal-backdrop hidden">
-    <div class="modal-card max-w-md w-full max-h-[92vh] overflow-y-auto p-4 space-y-3.5 border-amber-500/30">
+    <div class="modal-card max-w-md w-full max-h-[92vh] overflow-y-auto p-4 space-y-3 border-amber-500/30">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
           <iconify-icon icon="game-icons:swords-emblem" class="text-2xl text-amber-400 icon-glow-amber"></iconify-icon>
@@ -253,13 +253,35 @@
         </button>
       </div>
 
-      <!-- EPIC VS EMBLEM -->
-      <div class="relative flex items-center justify-center py-1">
-        <div class="h-px bg-gradient-to-r from-transparent via-amber-500/40 to-transparent w-full absolute"></div>
-        <div class="vs-emblem relative z-10 flex items-center justify-center">
-          <iconify-icon icon="game-icons:crossed-swords" class="vs-swords text-4xl"></iconify-icon>
-          <span class="vs-text">VS</span>
-        </div>
+      <!-- HORIZONTAL JAGGED LIGHTNING VS -->
+      <div class="vs-lightning-wrap" aria-label="VS">
+        <span class="vs-char">V</span>
+        <svg class="vs-bolt-svg" viewBox="0 0 180 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="boltGlow" x="-20%" y="-60%" width="140%" height="220%">
+              <feGaussianBlur stdDeviation="2.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <linearGradient id="boltGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stop-color="#ff2a2a" />
+              <stop offset="50%" stop-color="#fff0c2" />
+              <stop offset="100%" stop-color="#ff2a2a" />
+            </linearGradient>
+          </defs>
+          <!-- Jagged sub-sparks -->
+          <path d="M52 14 L64 7 L73 15 L84 6" stroke="#ff3b30" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
+          <path d="M98 18 L110 26 L121 17 L132 25" stroke="#ff3b30" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.85" />
+          <!-- Outer red glow stroke -->
+          <polyline points="4,16 34,16 47,6 63,25 81,5 99,26 117,6 133,24 146,16 176,16"
+            stroke="#ef4444" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" filter="url(#boltGlow)" />
+          <!-- Core jagged horizontal lightning -->
+          <polyline points="4,16 34,16 47,6 63,25 81,5 99,26 117,6 133,24 146,16 176,16"
+            stroke="url(#boltGrad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#boltGlow)" />
+        </svg>
+        <span class="vs-char">S</span>
       </div>
 
       <!-- MONSTERS SIDE -->
@@ -367,10 +389,19 @@
         </div>
       </div>
 
-      <!-- Win Level Guard Button (only at max - 1) -->
-      <button id="ed-win-lvl-btn" class="hidden w-full py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-300 text-xs font-black flex items-center justify-center gap-2 transition">
-        <i data-lucide="crown" class="w-4 h-4"></i> <span id="ed-win-lvl-label">Взяти переможний рівень!</span>
-      </button>
+      <!-- Win Level Guard Button & Inline Confirm (only at max - 1) -->
+      <div id="ed-win-guard-box" class="hidden space-y-2">
+        <button id="ed-win-lvl-btn" class="w-full py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/70 text-amber-300 text-xs font-black flex items-center justify-center gap-2 transition">
+          <i data-lucide="crown" class="w-4 h-4"></i> <span id="ed-win-lvl-label">Взяти переможний рівень!</span>
+        </button>
+        <div id="ed-win-confirm-box" class="hidden bg-[#0b0f19] border border-amber-500/50 rounded-xl p-3 space-y-2.5 text-center">
+          <div id="ed-win-confirm-text" class="text-xs font-bold text-slate-200">Завершити партію перемогою?</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="ed-win-confirm-yes" class="py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">Так, перемога</button>
+            <button id="ed-win-confirm-no" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">Скасувати</button>
+          </div>
+        </div>
+      </div>
 
       <!-- Death Button -->
       <button id="ed-death-btn" class="w-full py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 text-xs font-black flex items-center justify-center gap-2 transition">
@@ -629,16 +660,11 @@
 
   <!-- OVERLAY: EPIC WINNER SCREEN -->
   <div id="overlay-winner" class="fixed inset-0 z-[85] bg-[#0b0f19]/95 backdrop-blur-md hidden flex items-center justify-center p-6">
-    <div class="max-w-sm w-full text-center space-y-5 bg-[#111827] border-2 border-amber-500/60 rounded-3xl p-6 shadow-2xl shadow-amber-500/20">
-      <div class="relative inline-block">
-        <div class="absolute -top-5 left-1/2 -translate-x-1/2 animate-bounce">
-          <iconify-icon icon="game-icons:crown" class="text-4xl text-amber-400 icon-glow-amber"></iconify-icon>
-        </div>
-        <div id="winner-avatar-box" class="w-24 h-24 rounded-3xl bg-[#0b0f19] border-2 border-amber-400 flex items-center justify-center mx-auto shadow-xl shadow-amber-500/25"></div>
-      </div>
+    <div class="max-w-sm w-full text-center space-y-5 bg-[#111827] border border-slate-800 rounded-3xl p-6 shadow-2xl">
+      <div id="winner-avatar-box" class="w-20 h-20 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-center mx-auto"></div>
 
       <div class="space-y-1">
-        <div class="text-xs font-black uppercase tracking-[0.2em] text-amber-400">Чемпіон підземелля</div>
+        <div class="text-xs font-black uppercase tracking-[0.2em] text-amber-400">Перемога!</div>
         <h2 id="winner-name-text" class="text-3xl font-black text-white">Переможець</h2>
         <p id="winner-stats-text" class="text-xs text-slate-400">Рівень 10 • Сила 25</p>
       </div>
@@ -654,7 +680,7 @@
             <i data-lucide="swords" class="w-3.5 h-3.5"></i> До 20
           </button>
         </div>
-        <button id="btn-start-next-game" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:brightness-110 active:scale-95 text-slate-950 font-black text-sm shadow-lg shadow-amber-500/25 transition">
+        <button id="btn-start-next-game" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-sm transition">
           Почати нову партію!
         </button>
       </div>
@@ -681,6 +707,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=5.1.2"></script>
+  <script type="module" src="./app.js?v=5.1.3"></script>
 </body>
 </html>
