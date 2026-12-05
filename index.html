@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Манчкін Трекер v5.1.6</title>
+  <title>Манчкін Трекер v5.1.7</title>
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -14,7 +14,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <link rel="stylesheet" href="./style.css?v=5.1.6" />
+  <link rel="stylesheet" href="./style.css?v=5.1.7" />
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen antialiased selection:bg-amber-500/30">
 
@@ -35,7 +35,7 @@
             <p class="text-xs text-slate-400 mt-1">Онлайн-табло для компанії</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.6</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.7</span>
       </div>
 
       <!-- Return to last room -->
@@ -630,6 +630,19 @@
     </div>
   </div>
 
+  <!-- MODAL: PARTY STATS -->
+  <div id="modal-stats" class="modal-backdrop hidden">
+    <div class="modal-card max-w-md w-full max-h-[88vh] flex flex-col p-5 space-y-3 border-amber-500/30">
+      <div class="flex items-center justify-between shrink-0">
+        <h2 class="text-lg font-black text-white flex items-center gap-2">
+          <iconify-icon icon="game-icons:trophy-cup" class="text-amber-400 text-xl"></iconify-icon> Підсумки походу
+        </h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="stats-body" class="overflow-y-auto space-y-3 text-xs pr-1"></div>
+    </div>
+  </div>
+
   <!-- MODAL: EXIT CONFIRMATION -->
   <div id="modal-exit" class="modal-backdrop hidden">
     <div class="modal-card max-w-xs w-full p-5 text-center space-y-4">
@@ -654,6 +667,10 @@
         <h2 id="winner-name-text" class="text-3xl font-black text-white">Переможець</h2>
         <p id="winner-stats-text" class="text-xs text-slate-400">Рівень 10 • Сила 25</p>
       </div>
+
+      <button id="btn-open-stats" class="w-full py-3 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 font-black text-xs flex items-center justify-center gap-2 transition">
+        <iconify-icon icon="game-icons:scroll-unfurled" class="text-base text-purple-300"></iconify-icon> Підсумки походу
+      </button>
 
       <!-- Ruler New Game Controls -->
       <div id="winner-host-panel" class="hidden space-y-3 pt-2 border-t border-slate-800">
@@ -693,6 +710,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=5.1.6"></script>
+  <script type="module" src="./app.js?v=5.1.7"></script>
 </body>
 </html>
