@@ -125,6 +125,99 @@ function isCharOrc(c) {
   return (c.races || []).map(normalizeRace).includes("Орк");
 }
 
+function isCharElf(c) {
+  if (!c) return false;
+  return (c.races || []).map(normalizeRace).includes("Ельф");
+}
+
+function getActiveCurseLabels(c, axeActive = hasExp2()) {
+  if (!c?.curses) return [];
+  const list = [];
+  if (c.curses.chicken) list.push("Курка");
+  if (c.curses.mirror) list.push("Зле дзеркало");
+  if (axeActive && c.curses.tinyHands) list.push("Крихітні руцята");
+  return list;
+}
+
+function getEmptyPartyStats() {
+  return {
+    playerStats: {}, // { [charId]: { wins: 0, losses: 0, helps: 0, sabotage: 0, cursesCast: 0 } }
+    biggestBattle: null // { title, totalPower, munchkinPower, monsterPower, effectsByActor: { [actorName]: { count, items: [] } } }
+  };
+}
+
+function ensurePartyStats(rawStats) {
+  const base = getEmptyPartyStats();
+  return {
+    playerStats: { ...(rawStats?.playerStats || {}) },
+    biggestBattle: rawStats?.biggestBattle || null
+  };
+}
+
+function getPlayerStatEntry(stats, charId) {
+  if (!stats.playerStats[charId]) {
+    stats.playerStats[charId] = { wins: 0, losses: 0, helps: 0, sabotage: 0, cursesCast: 0 };
+  }
+  return stats.playerStats[charId];
+}
+
+function getActorCharId(data, uid) {
+  const owned = (data?.characters || []).find((c) => c.ownerId === uid);
+  return owned ? owned.id : null;
+}
+
+function getActorName(data, uid) {
+  const owned = (data?.characters || []).find((c) => c.ownerId === uid);
+  return owned ? owned.name : "Гість";
+}
+
+function recordBattleEffectOnCurrent(battleObj, actorName, delta, side) {
+  const effects = { ...(battleObj.effectsByActor || {}) };
+  const entry = effects[actorName] ? { ...effects[actorName], items: [...(effects[actorName].items || [])] } : { count: 0, items: [] };
+  entry.count += 1;
+  const label = side === "munchkin"
+    ? `манчкінам ${delta > 0 ? "+" + delta : delta}`
+    : `монстру ${delta > 0 ? "+" + delta : delta}`;
+  entry.items.push(label);
+  effects[actorName] = entry;
+  return effects;
+}
+
+function finalizeBattleInStats(statsObj, battleObj, chars, won) {
+  if (!battleObj) return statsObj;
+  const next = ensurePartyStats(statsObj);
+  const main = chars.find((c) => c.id === battleObj.mainCharId);
+  const helper = battleObj.helperCharId ? chars.find((c) => c.id === battleObj.helperCharId) : null;
+  if (!main) return next;
+
+  const mainEntry = getPlayerStatEntry(next, main.id);
+  if (won) mainEntry.wins += 1;
+  else mainEntry.losses += 1;
+
+  if (helper) {
+    const helperEntry = getPlayerStatEntry(next, helper.id);
+    helperEntry.helps += 1;
+  }
+
+  const fighters = helper ? [main, helper] : [main];
+  const munchkinPower = fighters.reduce((s, f) => s + (f.level + f.gear), 0) + (battleObj.munchkinMod || 0);
+  const monsterPower = Math.max(1, battleObj.monsterPower || 1);
+  const totalPower = munchkinPower + monsterPower;
+
+  if (!next.biggestBattle || totalPower > next.biggestBattle.totalPower) {
+    next.biggestBattle = {
+      title: helper ? `${main.name} + ${helper.name} vs Монстр` : `${main.name} vs Монстр`,
+      totalPower,
+      munchkinPower,
+      monsterPower,
+      won,
+      effectsByActor: battleObj.effectsByActor || {}
+    };
+  }
+
+  return next;
+}
+
 function showToast(msg, type = "info", duration = 3000) {
   const colors = {
     info: "bg-slate-800 border-slate-600 text-white",
@@ -162,9 +255,7 @@ function getOnlineClients() {
 }
 
 function getClientDisplayName(uid) {
-  const chars = roomData?.characters || [];
-  const owned = chars.find((c) => c.ownerId === uid);
-  return owned ? owned.name : "Гість";
+  return getActorName(roomData, uid);
 }
 
 async function pushHistory(text) {
@@ -253,6 +344,7 @@ $("btn-create-room").addEventListener("click", async () => {
     characters: [firstChar],
     battle: null,
     winner: null,
+    partyStats: getEmptyPartyStats(),
     history: [{ time: new Date().toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }), text: `${name} створив кімнату ${code}` }],
     presence: { [myClientId]: serverTimestamp() },
     serverPulseAt: serverTimestamp()
@@ -343,12 +435,13 @@ async function leaveRoomVoluntarily() {
   $("overlay-winner").classList.add("hidden");
   $("modal-exit").classList.add("hidden");
   $("modal-battle").classList.add("hidden");
+  $("modal-stats").classList.add("hidden");
   $("lobby-view").classList.remove("hidden");
   $("return-room-code").textContent = code;
   $("btn-return-room").classList.remove("hidden");
 }
 
-// --- WINNER SCREEN & NEXT GAME ---
+// --- WINNER SCREEN, PARTY STATS & NEXT GAME ---
 function checkWinnerOverlay() {
   const w = roomData?.winner;
   if (!w) {
@@ -369,6 +462,100 @@ function checkWinnerOverlay() {
 
   $("overlay-winner").classList.remove("hidden");
   if (window.lucide) lucide.createIcons({ root: $("overlay-winner") });
+}
+
+$("btn-open-stats").addEventListener("click", () => {
+  renderPartyStats();
+  $("modal-stats").classList.remove("hidden");
+});
+
+function renderPartyStats() {
+  const stats = ensurePartyStats(roomData?.partyStats);
+  const chars = roomData?.characters || [];
+
+  const rows = chars.map((c) => {
+    const s = stats.playerStats[c.id] || { wins: 0, losses: 0, helps: 0, sabotage: 0, cursesCast: 0 };
+    return {
+      char: c,
+      power: c.level + c.gear,
+      wins: s.wins || 0,
+      losses: s.losses || 0,
+      helps: s.helps || 0,
+      sabotage: s.sabotage || 0,
+      cursesCast: s.cursesCast || 0
+    };
+  });
+
+  const topCurseVal = Math.max(0, ...rows.map((r) => r.cursesCast));
+  const topWinVal = Math.max(0, ...rows.map((r) => r.wins));
+  const topHelpVal = Math.max(0, ...rows.map((r) => r.helps));
+  const topSabotageVal = Math.max(0, ...rows.map((r) => r.sabotage));
+
+  const fmtLeaders = (val, getter) => {
+    if (val <= 0) return `<span class="text-slate-500">Ніхто не відзначився</span>`;
+    return rows.filter((r) => getter(r) === val).map((r) => `<span class="font-black text-white">${r.char.name} (${val})</span>`).join(", ");
+  };
+
+  const playersHtml = rows.map((r) => `
+    <div class="p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <iconify-icon icon="${r.char.avatar || AVATARS[0]}" class="text-2xl shrink-0" style="color:${r.char.color || "#f59e0b"}"></iconify-icon>
+        <div class="min-w-0">
+          <div class="font-black text-white truncate">${r.char.name}</div>
+          <div class="text-[11px] text-slate-400">Рівень: <strong class="text-amber-300">${r.char.level}</strong> • Сила: <strong class="text-white">${r.power}</strong></div>
+        </div>
+      </div>
+      <div class="text-right shrink-0 text-[11px] space-y-0.5">
+        <div><span class="text-emerald-400 font-bold">Перемог: ${r.wins}</span> • <span class="text-rose-400 font-bold">Зливів: ${r.losses}</span></div>
+        <div class="text-slate-400">Допоміг: <strong class="text-sky-300">${r.helps}</strong> • Підкрутив: <strong class="text-orange-300">${r.sabotage}</strong></div>
+      </div>
+    </div>
+  `).join("");
+
+  let bigBattleHtml = `<div class="p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 text-slate-500 text-center">Боїв ще не було</div>`;
+  if (stats.biggestBattle) {
+    const bb = stats.biggestBattle;
+    const actors = Object.entries(bb.effectsByActor || {});
+    const effectsListHtml = actors.length
+      ? actors.map(([actor, info]) => `
+          <div class="flex items-start justify-between gap-2 py-1 border-b border-slate-800/70 last:border-0">
+            <span class="font-bold text-white">${actor} <span class="text-amber-300">(${info.count})</span></span>
+            <span class="text-slate-300 text-right">${(info.items || []).join(", ")}</span>
+          </div>
+        `).join("")
+      : `<div class="text-slate-500">Ніхто не втручався модифікаторами</div>`;
+
+    bigBattleHtml = `
+      <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-amber-500/30 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-black text-white text-sm">${bb.title}</span>
+          <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-black">Сума сили: ${bb.totalPower}</span>
+        </div>
+        <div class="text-[11px] text-slate-400">Манчкіни: <strong class="text-emerald-300">${bb.munchkinPower}</strong> vs Монстри: <strong class="text-rose-300">${bb.monsterPower}</strong> • ${bb.won ? "Перемога" : "Злито"}</div>
+        <div class="pt-1 text-[11px]">${effectsListHtml}</div>
+      </div>
+    `;
+  }
+
+  $("stats-body").innerHTML = `
+    <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-1.5">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Головні герої партії</div>
+      <div>👑 Більше всього виграних боїв: ${fmtLeaders(topWinVal, (r) => r.wins)}</div>
+      <div>🤝 Більше всього допомагав: ${fmtLeaders(topHelpVal, (r) => r.helps)}</div>
+      <div>😈 Більше всього наклав проклясть: ${fmtLeaders(topCurseVal, (r) => r.cursesCast)}</div>
+      <div>🎭 Більше всього піднасрав / підкрутив у боях: ${fmtLeaders(topSabotageVal, (r) => r.sabotage)}</div>
+    </div>
+
+    <div class="space-y-2">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Фінальний стан гравців</div>
+      ${playersHtml}
+    </div>
+
+    <div class="space-y-1.5">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Найбільший бій партії</div>
+      ${bigBattleHtml}
+    </div>
+  `;
 }
 
 $("next-win-10-btn").addEventListener("click", () => {
@@ -406,6 +593,7 @@ $("btn-start-next-game").addEventListener("click", async () => {
     winLevel: nextWinLevel,
     battle: null,
     winner: null,
+    partyStats: getEmptyPartyStats(),
     serverPulseAt: serverTimestamp()
   });
   pushHistory(`Нова партія (до ${nextWinLevel} рівня)!`);
@@ -515,6 +703,14 @@ async function transferHostTo(targetUid) {
 }
 
 // --- BATTLE CALCULATOR LOGIC (SERVER-SYNCED) ---
+function isUserInActiveBattle(b) {
+  if (!b || !b.active) return false;
+  const chars = roomData?.characters || [];
+  const main = chars.find((c) => c.id === b.mainCharId);
+  const helper = b.helperCharId ? chars.find((c) => c.id === b.helperCharId) : null;
+  return b.initiatorId === myClientId || main?.ownerId === myClientId || helper?.ownerId === myClientId;
+}
+
 function getBattleStats(battle) {
   if (!battle) return null;
   const chars = roomData?.characters || [];
@@ -528,7 +724,7 @@ function getBattleStats(battle) {
   const monsterPower = Math.max(1, battle.monsterPower || 1);
 
   const hasWarrior = fighters.some((f) => (f.classes || []).map(normalizeClass).includes("Воїн"));
-  const helperIsElf = helper ? (helper.races || []).map(normalizeRace).includes("Ельф") : false;
+  const helperIsElf = helper ? isCharElf(helper) : false;
   const isWinning = hasWarrior ? munchkinPower >= monsterPower : munchkinPower > monsterPower;
 
   const soloOrcTenPlus = !helper && isCharOrc(main) && ((munchkinPower - monsterPower) >= 10);
@@ -551,7 +747,7 @@ function updateBattleBottomBtn() {
   const btn = $("btn-open-battle");
   const lbl = $("btn-battle-label");
   if (b && b.active) {
-    lbl.textContent = "Допомогти / Піднасрати";
+    lbl.textContent = isUserInActiveBattle(b) ? "Повернутись до бою" : "Допомогти / Піднасрати";
     btn.className = "flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition min-w-0";
   } else {
     lbl.textContent = "У бій!";
@@ -582,6 +778,7 @@ $("btn-open-battle").addEventListener("click", async () => {
     pausedRemainingMs: BATTLE_WIN_TIMER_MS,
     timerEnd: new Date(nowSynced() + BATTLE_WIN_TIMER_MS),
     lastAction: "",
+    effectsByActor: {},
     helpInvite: null
   };
 
@@ -688,6 +885,7 @@ document.querySelectorAll(".battle-mod-btn").forEach((btn) => {
     const side = btn.dataset.side;
     const delta = parseInt(btn.dataset.delta, 10);
     const actor = getClientDisplayName(myClientId);
+    const actorCharId = getActorCharId(roomData, myClientId);
 
     const updated = { ...b };
     if (side === "munchkin") {
@@ -698,14 +896,24 @@ document.querySelectorAll(".battle-mod-btn").forEach((btn) => {
       updated.lastAction = `${actor} ${delta > 0 ? "підкинув монстру" : "зняв з монстра"} ${delta > 0 ? "+" + delta : delta}`;
     }
 
+    updated.effectsByActor = recordBattleEffectOnCurrent(updated, actor, delta, side);
     updated.paused = false;
     updated.pausedRemainingMs = BATTLE_WIN_TIMER_MS;
     updated.timerEnd = new Date(nowSynced() + BATTLE_WIN_TIMER_MS);
 
-    await updateDoc(doc(db, "rooms", currentRoomCode), {
+    const roomPatch = {
       battle: updated,
       serverPulseAt: serverTimestamp()
-    });
+    };
+
+    if (actorCharId) {
+      const stats = ensurePartyStats(roomData.partyStats);
+      const entry = getPlayerStatEntry(stats, actorCharId);
+      entry.sabotage += 1;
+      roomPatch.partyStats = stats;
+    }
+
+    await updateDoc(doc(db, "rooms", currentRoomCode), roomPatch);
   });
 });
 
@@ -745,13 +953,15 @@ $("btn-battle-flee").addEventListener("click", async () => {
   const b = roomData?.battle;
   if (!b || !b.active) return;
   const st = getBattleStats(b);
+  const nextStats = finalizeBattleInStats(roomData.partyStats, b, roomData.characters || [], false);
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     battle: null,
+    partyStats: nextStats,
     serverPulseAt: serverTimestamp()
   });
   if (st) pushHistory(`${st.main.name} змився з бою (Монстр ${st.monsterPower})`);
   $("modal-battle").classList.add("hidden");
-  showToast("Бій завершено без перемоги", "info");
+  showToast("Бій завершено поразкою/змивкою", "info");
 });
 
 $("btn-battle-win").addEventListener("click", () => finishBattleVictory(false));
@@ -817,18 +1027,20 @@ async function finishBattleVictory(fromTimer = false) {
         return c;
       });
 
+      const nextStats = finalizeBattleInStats(d.partyStats, d.battle, chars, true);
+
       const hist = [...(d.history || [])];
       const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
-      const orcNote = orcBonus > 0 ? " (Орк соло +10)" : "";
       const msg = elfName
-        ? `${mainName} переміг у бою (+${reward} рів.${orcNote})! Помічник Ельф ${elfName} отримав +1 рів.`
-        : `${mainName} переміг у бою (+${reward} рів.${orcNote})!`;
+        ? `${mainName} переміг у бою (+${reward} рів.)! Помічник Ельф ${elfName} отримав +1 рів.`
+        : `${mainName} переміг у бою (+${reward} рів.)!`;
       hist.unshift({ time, text: msg });
       if (hist.length > 50) hist.length = 50;
 
       const patch = {
         characters: updatedChars,
         battle: null,
+        partyStats: nextStats,
         history: hist,
         serverPulseAt: serverTimestamp()
       };
@@ -853,18 +1065,34 @@ $("btn-call-helper").addEventListener("click", () => {
   const candidates = (roomData.characters || []).filter((c) => c.id !== b.mainCharId);
   if (!candidates.length) return showToast("Немає кого покликати", "warn");
 
-  $("pick-helper-list").innerHTML = candidates.map((c) => `
-    <button data-char="${c.id}" data-owner="${c.ownerId || ""}" class="w-full p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 hover:border-emerald-500 flex items-center justify-between transition">
-      <div class="flex items-center gap-2.5">
-        <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color:${c.color}"></iconify-icon>
-        <div class="text-left">
-          <div class="font-bold text-white text-sm">${c.name}</div>
-          <div class="text-[11px] text-slate-400">Рівень: ${c.level} • Сила: ${c.level + c.gear}</div>
+  const axeActive = hasExp2();
+
+  $("pick-helper-list").innerHTML = candidates.map((c) => {
+    const elfLabel = isCharElf(c)
+      ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">Ельф</span>`
+      : `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">Не ельф</span>`;
+    const curses = getActiveCurseLabels(c, axeActive);
+    const cursesHtml = curses.length
+      ? `<div class="flex flex-wrap gap-1 mt-1">${curses.map((x) => `<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 text-[10px] font-bold">Прокляття: ${x}</span>`).join("")}</div>`
+      : "";
+
+    return `
+      <button data-char="${c.id}" data-owner="${c.ownerId || ""}" class="w-full p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 hover:border-emerald-500 flex items-center justify-between gap-2 transition">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl shrink-0" style="color:${c.color}"></iconify-icon>
+          <div class="text-left min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-white text-sm truncate">${c.name}</span>
+              ${elfLabel}
+            </div>
+            <div class="text-[11px] text-slate-400">Рівень: ${c.level} • Сила: ${c.level + c.gear}</div>
+            ${cursesHtml}
+          </div>
         </div>
-      </div>
-      <span class="text-xs font-bold text-emerald-400">Покликати</span>
-    </button>
-  `).join("");
+        <span class="text-xs font-bold text-emerald-400 shrink-0">Покликати</span>
+      </button>
+    `;
+  }).join("");
 
   $("pick-helper-list").querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -944,6 +1172,10 @@ function handleRoomUpdate() {
 
   if (!$("modal-online").classList.contains("hidden")) {
     renderOnlineModal();
+  }
+
+  if (!$("modal-stats").classList.contains("hidden")) {
+    renderPartyStats();
   }
 
   if (roomData.battle && roomData.battle.active) {
@@ -1474,15 +1706,21 @@ document.querySelectorAll(".curse-choice-btn").forEach((btn) => {
     const target = roomData.characters.find((x) => x.id === curseTargetId);
     if (!target) return;
     const actor = getClientDisplayName(myClientId);
+    const actorCharId = getActorCharId(roomData, myClientId);
+
+    const stats = ensurePartyStats(roomData.partyStats);
+    if (actorCharId) {
+      getPlayerStatEntry(stats, actorCharId).cursesCast += 1;
+    }
 
     if (type === "sex") {
-      await updateChar(curseTargetId, { sex: target.sex === "f" ? "m" : "f" }, `${actor} кинув Зміну статі на ${target.name}!`);
+      await updateChar(curseTargetId, { sex: target.sex === "f" ? "m" : "f" }, `${actor} кинув Зміну статі на ${target.name}!`, { partyStats: stats });
     } else if (type === "chicken") {
-      await updateChar(curseTargetId, { curses: { ...target.curses, chicken: true } }, `${actor} посадив Курку на голову ${target.name}!`);
+      await updateChar(curseTargetId, { curses: { ...target.curses, chicken: true } }, `${actor} посадив Курку на голову ${target.name}!`, { partyStats: stats });
     } else if (type === "mirror") {
-      await updateChar(curseTargetId, { curses: { ...target.curses, mirror: true } }, `${actor} кинув Зле дзеркало на ${target.name}!`);
+      await updateChar(curseTargetId, { curses: { ...target.curses, mirror: true } }, `${actor} кинув Зле дзеркало на ${target.name}!`, { partyStats: stats });
     } else if (type === "hands") {
-      await updateChar(curseTargetId, { curses: { ...target.curses, tinyHands: true } }, `${actor} наклав Крихітні руцята на ${target.name}!`);
+      await updateChar(curseTargetId, { curses: { ...target.curses, tinyHands: true } }, `${actor} наклав Крихітні руцята на ${target.name}!`, { partyStats: stats });
     }
 
     $("modal-curse").classList.add("hidden");
@@ -1573,6 +1811,7 @@ $("btn-reset-game").addEventListener("click", async () => {
     characters: resetChars,
     battle: null,
     winner: null,
+    partyStats: getEmptyPartyStats(),
     serverPulseAt: serverTimestamp()
   });
   pushHistory("Правитель почав нову партію (усіх скинуто до 1 рівня)");
