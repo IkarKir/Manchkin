@@ -65,7 +65,7 @@ let pinnedCharId = localStorage.getItem("munchkin_pinned_char") || null;
 
 let currentRoomCode = null;
 let roomData = null;
-let serverTimeOffsetMs = 0; // serverNow - localDateNow
+let serverTimeOffsetMs = 0;
 let unsubRoom = null;
 let presenceTimer = null;
 let throneCheckTimer = null;
@@ -141,15 +141,26 @@ function getActiveCurseLabels(c, axeActive = hasExp2()) {
 
 function getEmptyPartyStats() {
   return {
-    playerStats: {}, // { [charId]: { wins: 0, losses: 0, helps: 0, sabotage: 0, cursesCast: 0 } }
-    biggestBattle: null // { title, totalPower, munchkinPower, monsterPower, effectsByActor: { [actorName]: { count, items: [] } } }
+    playerStats: {},
+    biggestBattle: null
   };
 }
 
 function ensurePartyStats(rawStats) {
-  const base = getEmptyPartyStats();
+  const cleanPlayerStats = {};
+  const rawPlayers = rawStats?.playerStats || {};
+  Object.entries(rawPlayers).forEach(([cid, entry]) => {
+    cleanPlayerStats[cid] = {
+      wins: Number(entry?.wins) || 0,
+      losses: Number(entry?.losses) || 0,
+      helps: Number(entry?.helps) || 0,
+      sabotage: Number(entry?.sabotage) || 0,
+      cursesCast: Number(entry?.cursesCast) || 0
+    };
+  });
+
   return {
-    playerStats: { ...(rawStats?.playerStats || {}) },
+    playerStats: cleanPlayerStats,
     biggestBattle: rawStats?.biggestBattle || null
   };
 }
@@ -173,10 +184,12 @@ function getActorName(data, uid) {
 
 function recordBattleEffectOnCurrent(battleObj, actorName, delta, side) {
   const effects = { ...(battleObj.effectsByActor || {}) };
-  const entry = effects[actorName] ? { ...effects[actorName], items: [...(effects[actorName].items || [])] } : { count: 0, items: [] };
+  const entry = effects[actorName]
+    ? { ...effects[actorName], items: [...(effects[actorName].items || [])] }
+    : { count: 0, items: [] };
   entry.count += 1;
   const label = side === "munchkin"
-    ? `манчкінам ${delta > 0 ? "+" + delta : delta}`
+    ? `своїм ${delta > 0 ? "+" + delta : delta}`
     : `монстру ${delta > 0 ? "+" + delta : delta}`;
   entry.items.push(label);
   effects[actorName] = entry;
@@ -184,8 +197,9 @@ function recordBattleEffectOnCurrent(battleObj, actorName, delta, side) {
 }
 
 function finalizeBattleInStats(statsObj, battleObj, chars, won) {
-  if (!battleObj) return statsObj;
   const next = ensurePartyStats(statsObj);
+  if (!battleObj) return next;
+
   const main = chars.find((c) => c.id === battleObj.mainCharId);
   const helper = battleObj.helperCharId ? chars.find((c) => c.id === battleObj.helperCharId) : null;
   if (!main) return next;
@@ -204,9 +218,9 @@ function finalizeBattleInStats(statsObj, battleObj, chars, won) {
   const monsterPower = Math.max(1, battleObj.monsterPower || 1);
   const totalPower = munchkinPower + monsterPower;
 
-  if (!next.biggestBattle || totalPower > next.biggestBattle.totalPower) {
+  if (!next.biggestBattle || totalPower >= (next.biggestBattle.totalPower || 0)) {
     next.biggestBattle = {
-      title: helper ? `${main.name} + ${helper.name} vs Монстр` : `${main.name} vs Монстр`,
+      title: helper ? `${main.name} і ${helper.name} проти Монстра` : `${main.name} проти Монстра`,
       totalPower,
       munchkinPower,
       monsterPower,
@@ -464,7 +478,15 @@ function checkWinnerOverlay() {
   if (window.lucide) lucide.createIcons({ root: $("overlay-winner") });
 }
 
-$("btn-open-stats").addEventListener("click", () => {
+$("btn-open-stats").addEventListener("click", async () => {
+  if (currentRoomCode) {
+    try {
+      const fresh = await getDoc(doc(db, "rooms", currentRoomCode));
+      if (fresh.exists()) {
+        roomData = fresh.data();
+      }
+    } catch (_) {}
+  }
   renderPartyStats();
   $("modal-stats").classList.remove("hidden");
 });
@@ -478,22 +500,25 @@ function renderPartyStats() {
     return {
       char: c,
       power: c.level + c.gear,
-      wins: s.wins || 0,
-      losses: s.losses || 0,
-      helps: s.helps || 0,
-      sabotage: s.sabotage || 0,
-      cursesCast: s.cursesCast || 0
+      wins: s.wins,
+      losses: s.losses,
+      helps: s.helps,
+      sabotage: s.sabotage,
+      cursesCast: s.cursesCast
     };
   });
 
-  const topCurseVal = Math.max(0, ...rows.map((r) => r.cursesCast));
   const topWinVal = Math.max(0, ...rows.map((r) => r.wins));
   const topHelpVal = Math.max(0, ...rows.map((r) => r.helps));
+  const topCurseVal = Math.max(0, ...rows.map((r) => r.cursesCast));
   const topSabotageVal = Math.max(0, ...rows.map((r) => r.sabotage));
 
   const fmtLeaders = (val, getter) => {
-    if (val <= 0) return `<span class="text-slate-500">Ніхто не відзначився</span>`;
-    return rows.filter((r) => getter(r) === val).map((r) => `<span class="font-black text-white">${r.char.name} (${val})</span>`).join(", ");
+    if (val <= 0) return `<span class="text-slate-500">Поки глухо</span>`;
+    return rows
+      .filter((r) => getter(r) === val)
+      .map((r) => `<span class="font-black text-white">${r.char.name} <span class="text-amber-300">(${val})</span></span>`)
+      .join(", ");
   };
 
   const playersHtml = rows.map((r) => `
@@ -502,12 +527,12 @@ function renderPartyStats() {
         <iconify-icon icon="${r.char.avatar || AVATARS[0]}" class="text-2xl shrink-0" style="color:${r.char.color || "#f59e0b"}"></iconify-icon>
         <div class="min-w-0">
           <div class="font-black text-white truncate">${r.char.name}</div>
-          <div class="text-[11px] text-slate-400">Рівень: <strong class="text-amber-300">${r.char.level}</strong> • Сила: <strong class="text-white">${r.power}</strong></div>
+          <div class="text-[11px] text-slate-400 whitespace-nowrap">Рівень <strong class="text-amber-300">${r.char.level}</strong> • Сила <strong class="text-white">${r.power}</strong></div>
         </div>
       </div>
       <div class="text-right shrink-0 text-[11px] space-y-0.5">
         <div><span class="text-emerald-400 font-bold">Перемог: ${r.wins}</span> • <span class="text-rose-400 font-bold">Зливів: ${r.losses}</span></div>
-        <div class="text-slate-400">Допоміг: <strong class="text-sky-300">${r.helps}</strong> • Підкрутив: <strong class="text-orange-300">${r.sabotage}</strong></div>
+        <div class="text-slate-400">Підпирав: <strong class="text-sky-300">${r.helps}</strong> • Підкидав: <strong class="text-orange-300">${r.sabotage}</strong></div>
       </div>
     </div>
   `).join("");
@@ -519,40 +544,52 @@ function renderPartyStats() {
     const effectsListHtml = actors.length
       ? actors.map(([actor, info]) => `
           <div class="flex items-start justify-between gap-2 py-1 border-b border-slate-800/70 last:border-0">
-            <span class="font-bold text-white">${actor} <span class="text-amber-300">(${info.count})</span></span>
+            <span class="font-bold text-white shrink-0">${actor} <span class="text-amber-300">(${info.count})</span></span>
             <span class="text-slate-300 text-right">${(info.items || []).join(", ")}</span>
           </div>
         `).join("")
-      : `<div class="text-slate-500">Ніхто не втручався модифікаторами</div>`;
+      : `<div class="text-slate-500">Без втручань у силу</div>`;
 
     bigBattleHtml = `
       <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-amber-500/30 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-black text-white text-sm">${bb.title}</span>
-          <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-black">Сума сили: ${bb.totalPower}</span>
+          <span class="font-black text-white text-sm truncate">${bb.title}</span>
+          <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-black shrink-0">Сила: ${bb.totalPower}</span>
         </div>
-        <div class="text-[11px] text-slate-400">Манчкіни: <strong class="text-emerald-300">${bb.munchkinPower}</strong> vs Монстри: <strong class="text-rose-300">${bb.monsterPower}</strong> • ${bb.won ? "Перемога" : "Злито"}</div>
+        <div class="text-[11px] text-slate-400">Наші: <strong class="text-emerald-300">${bb.munchkinPower}</strong> проти Монстрів: <strong class="text-rose-300">${bb.monsterPower}</strong> • ${bb.won ? "Винесли" : "Злились"}</div>
         <div class="pt-1 text-[11px]">${effectsListHtml}</div>
       </div>
     `;
   }
 
   $("stats-body").innerHTML = `
-    <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-1.5">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Головні герої партії</div>
-      <div>👑 Більше всього виграних боїв: ${fmtLeaders(topWinVal, (r) => r.wins)}</div>
-      <div>🤝 Більше всього допомагав: ${fmtLeaders(topHelpVal, (r) => r.helps)}</div>
-      <div>😈 Більше всього наклав проклясть: ${fmtLeaders(topCurseVal, (r) => r.cursesCast)}</div>
-      <div>🎭 Більше всього піднасрав / підкрутив у боях: ${fmtLeaders(topSabotageVal, (r) => r.sabotage)}</div>
+    <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-2">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Топ за партію</div>
+      <div class="flex items-center gap-2">
+        <iconify-icon icon="game-icons:laurel-crown" class="text-base text-amber-400 shrink-0"></iconify-icon>
+        <span>Більше всього виграних боїв: ${fmtLeaders(topWinVal, (r) => r.wins)}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <iconify-icon icon="game-icons:shaking-hands" class="text-base text-sky-400 shrink-0"></iconify-icon>
+        <span>Найчастіше ходив на підмогу: ${fmtLeaders(topHelpVal, (r) => r.helps)}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <iconify-icon icon="game-icons:voodoo-doll" class="text-base text-fuchsia-400 shrink-0"></iconify-icon>
+        <span>Більше всього прокляв: ${fmtLeaders(topCurseVal, (r) => r.cursesCast)}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <iconify-icon icon="game-icons:devil-mask" class="text-base text-orange-400 shrink-0"></iconify-icon>
+        <span>Найчастіше підсирав / підкручував у бою: ${fmtLeaders(topSabotageVal, (r) => r.sabotage)}</span>
+      </div>
     </div>
 
     <div class="space-y-2">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Фінальний стан гравців</div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Хто з чим прийшов до фінішу</div>
       ${playersHtml}
     </div>
 
     <div class="space-y-1.5">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Найбільший бій партії</div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Найбільший заміс партії</div>
       ${bigBattleHtml}
     </div>
   `;
@@ -822,9 +859,9 @@ function renderBattleModal() {
   if (st.soloOrcTenPlus) tags.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Орк соло +10: +1 доп. рів.</span>`);
   if (st.helperIsElf) tags.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Помічник Ельф (+1 рів.)</span>`);
   st.fighters.forEach((f) => {
-    if (f.curses?.mirror) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">🪞 Зле дзеркало (${f.name})</span>`);
-    if (f.curses?.chicken) tags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">🐔 Курка (${f.name})</span>`);
-    if (hasExp2() && f.curses?.tinyHands) tags.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold">✋ Руцята (${f.name})</span>`);
+    if (f.curses?.mirror) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">Зле дзеркало (${f.name})</span>`);
+    if (f.curses?.chicken) tags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">Курка (${f.name})</span>`);
+    if (hasExp2() && f.curses?.tinyHands) tags.push(`<span class="px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-300 text-[10px] font-bold">Руцята (${f.name})</span>`);
   });
   $("battle-munchkin-tags").innerHTML = tags.join("");
 
@@ -1521,7 +1558,7 @@ $("ed-gear-minus").addEventListener("click", () => {
 $("ed-death-btn").addEventListener("click", async () => {
   const c = roomData.characters.find((x) => x.id === editingCharId);
   if (!c) return;
-  await updateChar(editingCharId, { gear: 0 }, `💀 ${c.name} здох! Усі шмотки втрачено.`);
+  await updateChar(editingCharId, { gear: 0 }, `${c.name} здох — усі шмотки профукано.`);
   showToast(`${c.name} здох — шмотки обнулено`, "danger");
 });
 $("ed-sex-m").addEventListener("click", () => updateChar(editingCharId, { sex: "m" }));
