@@ -4,6 +4,8 @@ import {
   runTransaction, deleteField, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+const APP_VERSION = "5.1.8";
+
 const firebaseConfig = {
   apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
   authDomain: "manchkin-live.firebaseapp.com",
@@ -514,7 +516,7 @@ function renderPartyStats() {
   const topSabotageVal = Math.max(0, ...rows.map((r) => r.sabotage));
 
   const fmtLeaders = (val, getter) => {
-    if (val <= 0) return `<span class="text-slate-500">Поки глухо</span>`;
+    if (val <= 0) return `<span class="text-slate-500">Ще ніхто не відзначився</span>`;
     return rows
       .filter((r) => getter(r) === val)
       .map((r) => `<span class="font-black text-white">${r.char.name} <span class="text-amber-300">(${val})</span></span>`)
@@ -537,7 +539,7 @@ function renderPartyStats() {
     </div>
   `).join("");
 
-  let bigBattleHtml = `<div class="p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 text-slate-500 text-center">Боїв ще не було</div>`;
+  let bigBattleHtml = `<div class="p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 text-slate-500 text-center">Замісів ще не було</div>`;
   if (stats.biggestBattle) {
     const bb = stats.biggestBattle;
     const actors = Object.entries(bb.effectsByActor || {});
@@ -548,7 +550,7 @@ function renderPartyStats() {
             <span class="text-slate-300 text-right">${(info.items || []).join(", ")}</span>
           </div>
         `).join("")
-      : `<div class="text-slate-500">Без втручань у силу</div>`;
+      : `<div class="text-slate-500">Ніхто не ліз із бонусами чи штрафами</div>`;
 
     bigBattleHtml = `
       <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-amber-500/30 space-y-2">
@@ -556,40 +558,40 @@ function renderPartyStats() {
           <span class="font-black text-white text-sm truncate">${bb.title}</span>
           <span class="px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-black shrink-0">Сила: ${bb.totalPower}</span>
         </div>
-        <div class="text-[11px] text-slate-400">Наші: <strong class="text-emerald-300">${bb.munchkinPower}</strong> проти Монстрів: <strong class="text-rose-300">${bb.monsterPower}</strong> • ${bb.won ? "Винесли" : "Злились"}</div>
+        <div class="text-[11px] text-slate-400">Наші: <strong class="text-emerald-300">${bb.munchkinPower}</strong> проти Монстрів: <strong class="text-rose-300">${bb.monsterPower}</strong> • ${bb.won ? "Перемогли" : "Злились"}</div>
         <div class="pt-1 text-[11px]">${effectsListHtml}</div>
       </div>
     `;
   }
 
   $("stats-body").innerHTML = `
-    <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-2">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Топ за партію</div>
+    <div class="p-3.5 rounded-2xl bg-[#0b0f19] border border-slate-800 space-y-2.5">
+      <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Головні дійові особи</div>
       <div class="flex items-center gap-2">
         <iconify-icon icon="game-icons:laurel-crown" class="text-base text-amber-400 shrink-0"></iconify-icon>
-        <span>Більше всього виграних боїв: ${fmtLeaders(topWinVal, (r) => r.wins)}</span>
+        <span>Найбільше виграних боїв: ${fmtLeaders(topWinVal, (r) => r.wins)}</span>
       </div>
       <div class="flex items-center gap-2">
         <iconify-icon icon="game-icons:shaking-hands" class="text-base text-sky-400 shrink-0"></iconify-icon>
-        <span>Найчастіше ходив на підмогу: ${fmtLeaders(topHelpVal, (r) => r.helps)}</span>
+        <span>Найчастіше ходив на допомогу: ${fmtLeaders(topHelpVal, (r) => r.helps)}</span>
       </div>
       <div class="flex items-center gap-2">
         <iconify-icon icon="game-icons:voodoo-doll" class="text-base text-fuchsia-400 shrink-0"></iconify-icon>
-        <span>Більше всього прокляв: ${fmtLeaders(topCurseVal, (r) => r.cursesCast)}</span>
+        <span>Найбільше наклав проклясть: ${fmtLeaders(topCurseVal, (r) => r.cursesCast)}</span>
       </div>
       <div class="flex items-center gap-2">
         <iconify-icon icon="game-icons:devil-mask" class="text-base text-orange-400 shrink-0"></iconify-icon>
-        <span>Найчастіше підсирав / підкручував у бою: ${fmtLeaders(topSabotageVal, (r) => r.sabotage)}</span>
+        <span>Найбільше піднасрав / підкрутив у боях: ${fmtLeaders(topSabotageVal, (r) => r.sabotage)}</span>
       </div>
     </div>
 
     <div class="space-y-2">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Хто з чим прийшов до фінішу</div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Фінішний розклад по гравцях</div>
       ${playersHtml}
     </div>
 
     <div class="space-y-1.5">
-      <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Найбільший заміс партії</div>
+      <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">Наймасштабніший бій партії</div>
       ${bigBattleHtml}
     </div>
   `;
@@ -1870,4 +1872,5 @@ document.querySelectorAll(".modal-backdrop").forEach((bd) => {
   });
 });
 
+console.info(`[Манчкін Трекер] Завантажено версію ${APP_VERSION}`);
 initLobby();
