@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0f19" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Манчкін Трекер v5.1.8</title>
+  <title>Манчкін Трекер v5.1.9</title>
   <link rel="icon" type="image/png" href="./icon-512.png" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <link rel="manifest" href="./manifest.json" />
@@ -14,12 +14,12 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <link rel="stylesheet" href="./style.css?v=5.1.8" />
+  <link rel="stylesheet" href="./style.css?v=5.1.9" />
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen antialiased selection:bg-amber-500/30">
 
   <!-- TOAST CONTAINER -->
-  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[110] flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
 
   <!-- LOBBY VIEW -->
   <div id="lobby-view" class="min-h-screen flex items-center justify-center p-4">
@@ -35,7 +35,7 @@
             <p class="text-xs text-slate-400 mt-1">Онлайн-табло для компанії</p>
           </div>
         </div>
-        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.8</span>
+        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">v5.1.9</span>
       </div>
 
       <!-- Return to last room -->
@@ -157,23 +157,50 @@
       </div>
     </header>
 
-    <!-- Board List -->
-    <main class="max-w-xl mx-auto p-3">
+    <!-- Initiative Strip + Board List -->
+    <main class="max-w-xl mx-auto p-3 space-y-3">
+      <div id="initiative-bar" class="bg-[#111827]/95 border border-slate-800/90 rounded-2xl px-2.5 py-2 flex items-center justify-between gap-2">
+        <div id="initiative-track" class="flex-1 flex items-center gap-2 overflow-x-auto py-1 px-0.5 no-scrollbar"></div>
+        <button id="btn-edit-initiative" type="button" title="Порядок ходів" class="w-8 h-8 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-amber-400 flex items-center justify-center shrink-0 transition">
+          <i data-lucide="list-ordered" class="w-4 h-4"></i>
+        </button>
+      </div>
+
       <div id="board-list" class="space-y-3"></div>
     </main>
 
-    <!-- Bottom Action Bar (Battle + Curse) -->
+    <!-- Bottom Action Bar (Curse + Battle + End Turn) -->
     <div class="fixed bottom-0 inset-x-0 z-30 bg-gradient-to-t from-[#0b0f19] via-[#0b0f19]/95 to-transparent pt-4 pb-4 px-3">
-      <div class="max-w-xl mx-auto flex items-stretch gap-2.5">
-        <button id="btn-open-battle" class="flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0">
-          <iconify-icon icon="game-icons:crossed-swords" class="text-lg shrink-0"></iconify-icon>
-          <span id="btn-battle-label" class="truncate">У бій!</span>
-        </button>
-        <button id="btn-open-curse" class="flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 hover:brightness-110 active:scale-[0.99] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-purple-900/40 transition min-w-0">
-          <iconify-icon icon="game-icons:skull-crossed-bones" class="text-lg shrink-0"></iconify-icon>
+      <div class="max-w-xl mx-auto grid grid-cols-3 items-stretch gap-2">
+        <button id="btn-open-curse" type="button" class="py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 hover:brightness-110 active:scale-[0.99] text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-purple-900/40 transition min-w-0">
+          <iconify-icon icon="game-icons:skull-crossed-bones" class="text-base shrink-0"></iconify-icon>
           <span class="truncate">Проклясти</span>
         </button>
+        <button id="btn-open-battle" type="button" class="py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0">
+          <iconify-icon icon="game-icons:crossed-swords" class="text-base shrink-0"></iconify-icon>
+          <span id="btn-battle-label" class="truncate">У бій!</span>
+        </button>
+        <button id="btn-end-turn" type="button" class="py-3.5 px-2.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/30 active:scale-[0.99] border border-sky-400/50 text-sky-200 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-sky-950/40 transition min-w-0">
+          <i data-lucide="step-forward" class="w-4 h-4 shrink-0 text-sky-300"></i>
+          <span class="truncate">Кінець ходу</span>
+        </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: INITIATIVE ORDER EDITOR -->
+  <div id="modal-initiative" class="modal-backdrop hidden">
+    <div class="modal-card max-w-sm w-full max-h-[85vh] flex flex-col p-5 space-y-3">
+      <div class="flex items-center justify-between shrink-0">
+        <h2 class="text-base font-black text-white flex items-center gap-2">
+          <i data-lucide="list-ordered" class="w-4 h-4 text-amber-400"></i> Порядок ходів
+        </h2>
+        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="initiative-order-list" class="overflow-y-auto space-y-2 pr-1"></div>
+      <button id="btn-save-initiative" type="button" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shrink-0 transition">
+        Зберегти порядок
+      </button>
     </div>
   </div>
 
@@ -630,14 +657,14 @@
     </div>
   </div>
 
-  <!-- MODAL: PARTY STATS -->
-  <div id="modal-stats" class="modal-backdrop hidden">
+  <!-- MODAL: PARTY STATS (above winner overlay) -->
+  <div id="modal-stats" class="modal-backdrop z-[95] hidden">
     <div class="modal-card max-w-md w-full max-h-[88vh] flex flex-col p-5 space-y-3 border-amber-500/30">
       <div class="flex items-center justify-between shrink-0">
         <h2 class="text-lg font-black text-white flex items-center gap-2">
           <iconify-icon icon="game-icons:trophy-cup" class="text-amber-400 text-xl"></iconify-icon> Підсумки походу
         </h2>
-        <button class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <button id="btn-close-stats" type="button" class="modal-close w-8 h-8 rounded-xl bg-slate-800 text-slate-300 flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <div id="stats-body" class="overflow-y-auto space-y-3 text-xs pr-1"></div>
     </div>
@@ -668,7 +695,7 @@
         <p id="winner-stats-text" class="text-xs text-slate-400">Рівень 10 • Сила 25</p>
       </div>
 
-      <button id="btn-open-stats" class="w-full py-3 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 font-black text-xs flex items-center justify-center gap-2 transition">
+      <button id="btn-open-stats" type="button" class="w-full py-3 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 font-black text-xs flex items-center justify-center gap-2 transition">
         <iconify-icon icon="game-icons:scroll-unfurled" class="text-base text-purple-300"></iconify-icon> Підсумки походу
       </button>
 
@@ -683,7 +710,7 @@
             <i data-lucide="swords" class="w-3.5 h-3.5"></i> До 20
           </button>
         </div>
-        <button id="btn-start-next-game" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-sm transition">
+        <button id="btn-start-next-game" type="button" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-black text-sm transition">
           Почати нову партію!
         </button>
       </div>
@@ -710,6 +737,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=5.1.8"></script>
+  <script type="module" src="./app.js?v=5.1.9"></script>
 </body>
 </html>
