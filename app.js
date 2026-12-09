@@ -4,7 +4,8 @@ import {
   runTransaction, deleteField, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const APP_VERSION = "5.1.8";
+const APP_VERSION = "5.1.9";
+const HISTORY_LIMIT = 200;
 
 const firebaseConfig = {
   apiKey: "AIzaSyCJwVfpD4pk5UXSFg4mw_FExsWZ3Z_2tnA",
@@ -75,8 +76,11 @@ let battleTickTimer = null;
 let lastBoardStateHash = "";
 let editingCharId = null;
 let curseTargetId = null;
+let draftInitiativeOrder = [];
 let lastSeenDethronedKey = "";
 let lastSeenInviteKey = "";
+let lastSeenTurnPulseKey = "";
+let lastSeenCursePulseKey = "";
 let battleWinInProgress = false;
 
 let selectedWinLevel = 10;
@@ -87,6 +91,14 @@ let deferredPrompt = null;
 
 // --- HELPERS ---
 const $ = (id) => document.getElementById(id);
+
+function vibrateDevice(pattern) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch (_) {}
+}
 
 function hasExp2() {
   return !!roomData?.expansions?.exp2;
@@ -275,15 +287,189 @@ function getClientDisplayName(uid) {
 }
 
 async function pushHistory(text) {
-  if (!currentRoomCode || !roomData) return;
-  const history = [...(roomData.history || [])];
+  if (!currentRoomCode) return;
+  const ref = doc(db, "rooms", currentRoomCode);
   const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
-  history.unshift({ time, text });
-  if (history.length > 50) history.length = 50;
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return;
+      const d = snap.data();
+      const history = [...(d.history || [])];
+      history.unshift({ time, text });
+      if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+      tx.update(ref, {
+        history,
+        serverPulseAt: serverTimestamp()
+      });
+    });
+  } catch (_) {}
+}
+
+// --- INITIATIVE HELPERS ---
+function resolveInitiativeState(data) {
+  const chars = data?.characters || [];
+  const validIds = new Set(chars.map((c) => c.id));
+  const rawOrder = Array.isArray(data?.initiative?.order) ? data.initiative.order : [];
+  const order = rawOrder.filter((id) => validIds.has(id));
+  chars.forEach((c) => {
+    if (!order.includes(c.id)) order.push(c.id);
+  });
+
+  if (!order.length) {
+    return { order: [], activeCharId: null };
+  }
+
+  let activeCharId = data?.initiative?.activeCharId || null;
+  if (!activeCharId || !order.includes(activeCharId)) {
+    activeCharId = order[0];
+  }
+  return { order, activeCharId };
+}
+
+function renderInitiativeStrip() {
+  const track = $("initiative-track");
+  if (!track || !roomData) return;
+
+  const { order, activeCharId } = resolveInitiativeState(roomData);
+  const charsById = new Map((roomData.characters || []).map((c) => [c.id, c]));
+
+  if (!order.length) {
+    track.innerHTML = `<span class="text-xs text-slate-500 px-1">Немає персонажів</span>`;
+    return;
+  }
+
+  track.innerHTML = order.map((cid) => {
+    const c = charsById.get(cid);
+    if (!c) return "";
+    const isActive = c.id === activeCharId;
+    const color = c.color || "#f59e0b";
+    return `
+      <div class="init-token ${isActive ? "active" : ""}" style="border-color: ${color}; box-shadow: ${isActive ? `0 0 14px ${color}66` : "none"};">
+        <iconify-icon icon="${c.avatar || AVATARS[0]}" class="${isActive ? "text-2xl" : "text-lg"}" style="color: ${color};"></iconify-icon>
+      </div>
+    `;
+  }).join("");
+}
+
+$("btn-edit-initiative").addEventListener("click", () => {
+  if (!roomData) return;
+  const { order } = resolveInitiativeState(roomData);
+  draftInitiativeOrder = [...order];
+  renderInitiativeModalList();
+  $("modal-initiative").classList.remove("hidden");
+});
+
+function renderInitiativeModalList() {
+  const charsById = new Map((roomData?.characters || []).map((c) => [c.id, c]));
+  $("initiative-order-list").innerHTML = draftInitiativeOrder.map((cid, idx) => {
+    const c = charsById.get(cid);
+    if (!c) return "";
+    return `
+      <div class="p-2.5 rounded-xl bg-[#0b0f19] border border-slate-800 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-5 text-xs font-black text-slate-500 text-center shrink-0">${idx + 1}</span>
+          <iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-xl shrink-0" style="color: ${c.color || "#f59e0b"}"></iconify-icon>
+          <span class="text-sm font-bold text-white truncate">${c.name}</span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-idx="${idx}" data-dir="-1" class="init-move-btn w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 flex items-center justify-center" ${idx === 0 ? "disabled" : ""}>
+            <i data-lucide="chevron-up" class="w-4 h-4"></i>
+          </button>
+          <button type="button" data-idx="${idx}" data-dir="1" class="init-move-btn w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-slate-200 flex items-center justify-center" ${idx === draftInitiativeOrder.length - 1 ? "disabled" : ""}>
+            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  if (window.lucide) lucide.createIcons({ root: $("modal-initiative") });
+
+  $("initiative-order-list").querySelectorAll(".init-move-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = parseInt(btn.dataset.idx, 10);
+      const d = parseInt(btn.dataset.dir, 10);
+      const j = i + d;
+      if (j < 0 || j >= draftInitiativeOrder.length) return;
+      const tmp = draftInitiativeOrder[i];
+      draftInitiativeOrder[i] = draftInitiativeOrder[j];
+      draftInitiativeOrder[j] = tmp;
+      renderInitiativeModalList();
+    });
+  });
+}
+
+$("btn-save-initiative").addEventListener("click", async () => {
+  if (!currentRoomCode || !roomData) return;
+  const currentActive = resolveInitiativeState(roomData).activeCharId;
+  const nextActive = draftInitiativeOrder.includes(currentActive)
+    ? currentActive
+    : (draftInitiativeOrder[0] || null);
+
   await updateDoc(doc(db, "rooms", currentRoomCode), {
-    history,
+    initiative: {
+      order: draftInitiativeOrder,
+      activeCharId: nextActive,
+      turnPulseId: roomData.initiative?.turnPulseId || null
+    },
     serverPulseAt: serverTimestamp()
   });
+
+  $("modal-initiative").classList.add("hidden");
+  showToast("Порядок ходів збережено", "success");
+});
+
+$("btn-end-turn").addEventListener("click", async () => {
+  if (!currentRoomCode || !roomData) return;
+  const ref = doc(db, "rooms", currentRoomCode);
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return;
+      const d = snap.data();
+      const { order, activeCharId } = resolveInitiativeState(d);
+      if (!order.length) return;
+
+      const curIdx = order.indexOf(activeCharId);
+      const nextIdx = curIdx >= 0 ? (curIdx + 1) % order.length : 0;
+      const nextCharId = order[nextIdx];
+      const nextChar = (d.characters || []).find((c) => c.id === nextCharId);
+
+      tx.update(ref, {
+        initiative: {
+          order,
+          activeCharId: nextCharId,
+          turnPulseId: `${nextCharId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          turnPulseOwnerId: nextChar?.ownerId || null
+        },
+        serverPulseAt: serverTimestamp()
+      });
+    });
+  } catch (_) {}
+});
+
+function checkTurnVibration() {
+  const pulse = roomData?.initiative;
+  if (!pulse?.turnPulseId || pulse.turnPulseId === lastSeenTurnPulseKey) return;
+  lastSeenTurnPulseKey = pulse.turnPulseId;
+
+  const activeChar = (roomData.characters || []).find((c) => c.id === pulse.activeCharId);
+  const ownerId = activeChar?.ownerId || pulse.turnPulseOwnerId;
+  if (ownerId && ownerId === myClientId) {
+    vibrateDevice([140, 60, 140]);
+    showToast("Твій хід!", "info", 2200);
+  }
+}
+
+function checkCurseVibration() {
+  const cursePulse = roomData?.cursePulse;
+  if (!cursePulse?.key || cursePulse.key === lastSeenCursePulseKey) return;
+  lastSeenCursePulseKey = cursePulse.key;
+
+  if (cursePulse.targetOwnerId && cursePulse.targetOwnerId === myClientId) {
+    vibrateDevice([220, 80, 220]);
+  }
 }
 
 // --- PWA ---
@@ -358,6 +544,13 @@ $("btn-create-room").addEventListener("click", async () => {
     winLevel: selectedWinLevel,
     expansions: { exp2 },
     characters: [firstChar],
+    initiative: {
+      order: [firstChar.id],
+      activeCharId: firstChar.id,
+      turnPulseId: null,
+      turnPulseOwnerId: null
+    },
+    cursePulse: null,
     battle: null,
     winner: null,
     partyStats: getEmptyPartyStats(),
@@ -452,6 +645,7 @@ async function leaveRoomVoluntarily() {
   $("modal-exit").classList.add("hidden");
   $("modal-battle").classList.add("hidden");
   $("modal-stats").classList.add("hidden");
+  $("modal-initiative").classList.add("hidden");
   $("lobby-view").classList.remove("hidden");
   $("return-room-code").textContent = code;
   $("btn-return-room").classList.remove("hidden");
@@ -485,12 +679,14 @@ $("btn-open-stats").addEventListener("click", async () => {
     try {
       const fresh = await getDoc(doc(db, "rooms", currentRoomCode));
       if (fresh.exists()) {
+        syncServerClockFromDoc(fresh.data());
         roomData = fresh.data();
       }
     } catch (_) {}
   }
   renderPartyStats();
   $("modal-stats").classList.remove("hidden");
+  if (window.lucide) lucide.createIcons({ root: $("modal-stats") });
 });
 
 function renderPartyStats() {
@@ -627,8 +823,17 @@ $("btn-start-next-game").addEventListener("click", async () => {
     };
   });
 
+  const order = resetChars.map((c) => c.id);
+
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     characters: resetChars,
+    initiative: {
+      order,
+      activeCharId: order[0] || null,
+      turnPulseId: null,
+      turnPulseOwnerId: null
+    },
+    cursePulse: null,
     winLevel: nextWinLevel,
     battle: null,
     winner: null,
@@ -786,11 +991,11 @@ function updateBattleBottomBtn() {
   const btn = $("btn-open-battle");
   const lbl = $("btn-battle-label");
   if (b && b.active) {
-    lbl.textContent = isUserInActiveBattle(b) ? "Повернутись до бою" : "Допомогти / Піднасрати";
-    btn.className = "flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition min-w-0";
+    lbl.textContent = isUserInActiveBattle(b) ? "До бою" : "Втрутитись";
+    btn.className = "py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-500 to-emerald-500 animate-pulse text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/40 transition min-w-0";
   } else {
     lbl.textContent = "У бій!";
-    btn.className = "flex-1 py-3.5 px-3 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0";
+    btn.className = "py-3.5 px-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 active:scale-[0.99] text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-xl shadow-amber-900/30 transition min-w-0";
   }
 }
 
@@ -1019,9 +1224,8 @@ async function finishBattleVictory(fromTimer = false) {
 
       if (fromTimer) {
         if (d.battle.paused) return null;
-        const pulseMs = tsToMillis(d.serverPulseAt, Date.now());
         const endMs = tsToMillis(d.battle.timerEnd, 0);
-        if (!endMs || (pulseMs - endMs) < 0) return null;
+        if (!endMs || (nowSynced() - endMs) < 0) return null;
       }
 
       const chars = d.characters || [];
@@ -1074,7 +1278,7 @@ async function finishBattleVictory(fromTimer = false) {
         ? `${mainName} переміг у бою (+${reward} рів.)! Помічник Ельф ${elfName} отримав +1 рів.`
         : `${mainName} переміг у бою (+${reward} рів.)!`;
       hist.unshift({ time, text: msg });
-      if (hist.length > 50) hist.length = 50;
+      if (hist.length > HISTORY_LIMIT) hist.length = HISTORY_LIMIT;
 
       const patch = {
         characters: updatedChars,
@@ -1208,6 +1412,9 @@ function handleRoomUpdate() {
   checkWinnerOverlay();
   updateBattleBottomBtn();
   checkHelpInvite();
+  checkTurnVibration();
+  checkCurseVibration();
+  renderInitiativeStrip();
 
   if (!$("modal-online").classList.contains("hidden")) {
     renderOnlineModal();
@@ -1460,13 +1667,28 @@ function renderEditor() {
 }
 
 async function updateChar(cid, patch, historyMsg = null, extraRoomPatch = {}) {
-  const chars = roomData.characters.map((c) => c.id === cid ? { ...c, ...patch } : c);
-  await updateDoc(doc(db, "rooms", currentRoomCode), {
-    characters: chars,
-    serverPulseAt: serverTimestamp(),
-    ...extraRoomPatch
+  if (!currentRoomCode) return;
+  const ref = doc(db, "rooms", currentRoomCode);
+  const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const d = snap.data();
+    const chars = (d.characters || []).map((c) => c.id === cid ? { ...c, ...patch } : c);
+    const nextPatch = {
+      characters: chars,
+      serverPulseAt: serverTimestamp(),
+      ...extraRoomPatch
+    };
+    if (historyMsg) {
+      const history = [...(d.history || [])];
+      history.unshift({ time, text: historyMsg });
+      if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+      nextPatch.history = history;
+    }
+    tx.update(ref, nextPatch);
   });
-  if (historyMsg) pushHistory(historyMsg);
 }
 
 $("ed-pin-btn").addEventListener("click", () => {
@@ -1607,12 +1829,33 @@ $("ed-reassign-btn").addEventListener("click", () => {
   }
 });
 $("ed-delete-btn").addEventListener("click", async () => {
-  if (pinnedCharId === editingCharId) {
+  if (!currentRoomCode) return;
+  const targetId = editingCharId;
+  if (pinnedCharId === targetId) {
     pinnedCharId = null;
     localStorage.removeItem("munchkin_pinned_char");
   }
-  const chars = roomData.characters.filter((c) => c.id !== editingCharId);
-  await updateDoc(doc(db, "rooms", currentRoomCode), { characters: chars, serverPulseAt: serverTimestamp() });
+  const ref = doc(db, "rooms", currentRoomCode);
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const d = snap.data();
+    const chars = (d.characters || []).filter((c) => c.id !== targetId);
+    const nextOrder = (d.initiative?.order || []).filter((id) => id !== targetId);
+    const nextActive = d.initiative?.activeCharId === targetId
+      ? (nextOrder[0] || null)
+      : (d.initiative?.activeCharId || nextOrder[0] || null);
+    tx.update(ref, {
+      characters: chars,
+      initiative: {
+        order: nextOrder,
+        activeCharId: nextActive,
+        turnPulseId: d.initiative?.turnPulseId || null,
+        turnPulseOwnerId: d.initiative?.turnPulseOwnerId || null
+      },
+      serverPulseAt: serverTimestamp()
+    });
+  });
   $("modal-editor").classList.add("hidden");
   editingCharId = null;
 });
@@ -1647,28 +1890,52 @@ function renderNewCharPickers() {
 $("btn-save-new-char").addEventListener("click", async () => {
   const name = $("new-char-name").value.trim();
   if (!name) return showToast("Введи ім'я персонажа", "warn");
-  const hasOwn = roomData.characters.some((c) => c.ownerId === myClientId);
-  const newChar = {
-    id: "c_" + Date.now(),
-    name,
-    ownerId: hasOwn ? null : myClientId,
-    level: 1,
-    gear: 0,
-    wins: 0,
-    sex: "m",
-    races: ["Людина"],
-    halfBreed: false,
-    classes: [],
-    superMunchkin: false,
-    curses: { chicken: false, mirror: false, tinyHands: false },
-    avatar: newCharAvatar,
-    color: newCharColor
-  };
-  await updateDoc(doc(db, "rooms", currentRoomCode), {
-    characters: [...(roomData.characters || []), newChar],
-    serverPulseAt: serverTimestamp()
+  if (!currentRoomCode) return;
+
+  const ref = doc(db, "rooms", currentRoomCode);
+  const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return;
+    const d = snap.data();
+    const existingChars = d.characters || [];
+    const hasOwn = existingChars.some((c) => c.ownerId === myClientId);
+    const newChar = {
+      id: "c_" + Date.now(),
+      name,
+      ownerId: hasOwn ? null : myClientId,
+      level: 1,
+      gear: 0,
+      wins: 0,
+      sex: "m",
+      races: ["Людина"],
+      halfBreed: false,
+      classes: [],
+      superMunchkin: false,
+      curses: { chicken: false, mirror: false, tinyHands: false },
+      avatar: newCharAvatar,
+      color: newCharColor
+    };
+    const nextChars = [...existingChars, newChar];
+    const resolvedInit = resolveInitiativeState({ ...d, characters: nextChars });
+    const history = [...(d.history || [])];
+    history.unshift({ time, text: `Додано персонажа ${name}` });
+    if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+
+    tx.update(ref, {
+      characters: nextChars,
+      initiative: {
+        order: resolvedInit.order,
+        activeCharId: resolvedInit.activeCharId,
+        turnPulseId: d.initiative?.turnPulseId || null,
+        turnPulseOwnerId: d.initiative?.turnPulseOwnerId || null
+      },
+      history,
+      serverPulseAt: serverTimestamp()
+    });
   });
-  pushHistory(`Додано персонажа ${name}`);
+
   $("modal-new-char").classList.add("hidden");
 });
 
@@ -1742,28 +2009,66 @@ document.querySelectorAll(".curse-choice-btn").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const type = btn.dataset.curse;
     if (type === "hands" && !hasExp2()) return;
-    const target = roomData.characters.find((x) => x.id === curseTargetId);
-    if (!target) return;
-    const actor = getClientDisplayName(myClientId);
-    const actorCharId = getActorCharId(roomData, myClientId);
+    if (!currentRoomCode || !curseTargetId) return;
 
-    const stats = ensurePartyStats(roomData.partyStats);
-    if (actorCharId) {
-      getPlayerStatEntry(stats, actorCharId).cursesCast += 1;
-    }
+    const ref = doc(db, "rooms", currentRoomCode);
+    const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+    let targetName = "";
+    let targetOwnerId = null;
 
-    if (type === "sex") {
-      await updateChar(curseTargetId, { sex: target.sex === "f" ? "m" : "f" }, `${actor} кинув Зміну статі на ${target.name}!`, { partyStats: stats });
-    } else if (type === "chicken") {
-      await updateChar(curseTargetId, { curses: { ...target.curses, chicken: true } }, `${actor} посадив Курку на голову ${target.name}!`, { partyStats: stats });
-    } else if (type === "mirror") {
-      await updateChar(curseTargetId, { curses: { ...target.curses, mirror: true } }, `${actor} кинув Зле дзеркало на ${target.name}!`, { partyStats: stats });
-    } else if (type === "hands") {
-      await updateChar(curseTargetId, { curses: { ...target.curses, tinyHands: true } }, `${actor} наклав Крихітні руцята на ${target.name}!`, { partyStats: stats });
-    }
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) return;
+      const d = snap.data();
+      const target = (d.characters || []).find((x) => x.id === curseTargetId);
+      if (!target) return;
+
+      targetName = target.name;
+      targetOwnerId = target.ownerId || null;
+      const actor = getActorName(d, myClientId);
+      const actorCharId = getActorCharId(d, myClientId);
+
+      const stats = ensurePartyStats(d.partyStats);
+      if (actorCharId) {
+        getPlayerStatEntry(stats, actorCharId).cursesCast += 1;
+      }
+
+      let charPatch = null;
+      let histText = "";
+      if (type === "sex") {
+        charPatch = { sex: target.sex === "f" ? "m" : "f" };
+        histText = `${actor} кинув Зміну статі на ${target.name}!`;
+      } else if (type === "chicken") {
+        charPatch = { curses: { ...target.curses, chicken: true } };
+        histText = `${actor} посадив Курку на голову ${target.name}!`;
+      } else if (type === "mirror") {
+        charPatch = { curses: { ...target.curses, mirror: true } };
+        histText = `${actor} кинув Зле дзеркало на ${target.name}!`;
+      } else if (type === "hands") {
+        charPatch = { curses: { ...target.curses, tinyHands: true } };
+        histText = `${actor} наклав Крихітні руцята на ${target.name}!`;
+      }
+      if (!charPatch) return;
+
+      const nextChars = (d.characters || []).map((c) => c.id === curseTargetId ? { ...c, ...charPatch } : c);
+      const history = [...(d.history || [])];
+      history.unshift({ time, text: histText });
+      if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+
+      tx.update(ref, {
+        characters: nextChars,
+        partyStats: stats,
+        history,
+        cursePulse: {
+          key: `${curseTargetId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          targetOwnerId
+        },
+        serverPulseAt: serverTimestamp()
+      });
+    });
 
     $("modal-curse").classList.add("hidden");
-    showToast(`Прокляття накладено на ${target.name}!`, "warn");
+    if (targetName) showToast(`Прокляття накладено на ${targetName}!`, "warn");
   });
 });
 
@@ -1846,8 +2151,16 @@ $("btn-reset-game").addEventListener("click", async () => {
   const resetChars = roomData.characters.map((c) => ({
     ...c, level: 1, gear: 0, races: ["Людина"], halfBreed: false, classes: [], superMunchkin: false, curses: { chicken: false, mirror: false, tinyHands: false }
   }));
+  const order = resetChars.map((c) => c.id);
   await updateDoc(doc(db, "rooms", currentRoomCode), {
     characters: resetChars,
+    initiative: {
+      order,
+      activeCharId: order[0] || null,
+      turnPulseId: null,
+      turnPulseOwnerId: null
+    },
+    cursePulse: null,
     battle: null,
     winner: null,
     partyStats: getEmptyPartyStats(),
