@@ -74,6 +74,7 @@ let presenceTimer = null;
 let throneCheckTimer = null;
 let battleTickTimer = null;
 let lastBoardStateHash = "";
+let lastEditorStateHash = "";
 let editingCharId = null;
 let curseTargetId = null;
 let draftInitiativeOrder = [];
@@ -82,6 +83,9 @@ let lastSeenInviteKey = "";
 let lastSeenTurnPulseKey = "";
 let lastSeenCursePulseKey = "";
 let battleWinInProgress = false;
+
+const pendingCharDeltas = new Map();
+const pendingFlushTimers = new Map();
 
 let selectedWinLevel = 10;
 let nextWinLevel = 10;
@@ -411,7 +415,8 @@ $("btn-save-initiative").addEventListener("click", async () => {
     initiative: {
       order: draftInitiativeOrder,
       activeCharId: nextActive,
-      turnPulseId: roomData.initiative?.turnPulseId || null
+      turnPulseId: roomData.initiative?.turnPulseId || null,
+      turnPulseOwnerId: roomData.initiative?.turnPulseOwnerId || null
     },
     serverPulseAt: serverTimestamp()
   });
@@ -587,6 +592,7 @@ function enterRoom(code) {
   $("game-view").classList.remove("hidden");
   $("header-room-code").textContent = code;
   lastBoardStateHash = "";
+  lastEditorStateHash = "";
 
   sendPresence();
   presenceTimer = setInterval(sendPresence, PRESENCE_INTERVAL_MS);
@@ -639,6 +645,8 @@ async function leaveRoomVoluntarily() {
 
   currentRoomCode = null;
   roomData = null;
+  lastBoardStateHash = "";
+  lastEditorStateHash = "";
   $("game-view").classList.add("hidden");
   $("overlay-throne").classList.add("hidden");
   $("overlay-winner").classList.add("hidden");
@@ -720,17 +728,17 @@ function renderPartyStats() {
   };
 
   const playersHtml = rows.map((r) => `
-    <div class="p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 flex items-center justify-between gap-2">
+    <div class="p-3 rounded-2xl bg-[#0b0f19] border border-slate-800 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
       <div class="flex items-center gap-2.5 min-w-0">
         <iconify-icon icon="${r.char.avatar || AVATARS[0]}" class="text-2xl shrink-0" style="color:${r.char.color || "#f59e0b"}"></iconify-icon>
         <div class="min-w-0">
           <div class="font-black text-white truncate">${r.char.name}</div>
-          <div class="text-[11px] text-slate-400 whitespace-nowrap">Рівень <strong class="text-amber-300">${r.char.level}</strong> • Сила <strong class="text-white">${r.power}</strong></div>
+          <div class="text-[11px] text-slate-400">Рівень <strong class="text-amber-300">${r.char.level}</strong> • Сила <strong class="text-white">${r.power}</strong></div>
         </div>
       </div>
-      <div class="text-right shrink-0 text-[11px] space-y-0.5">
-        <div><span class="text-emerald-400 font-bold">Перемог: ${r.wins}</span> • <span class="text-rose-400 font-bold">Зливів: ${r.losses}</span></div>
-        <div class="text-slate-400">Підпирав: <strong class="text-sky-300">${r.helps}</strong> • Підкидав: <strong class="text-orange-300">${r.sabotage}</strong></div>
+      <div class="text-right text-[11px] space-y-0.5 pl-1">
+        <div class="whitespace-nowrap"><span class="text-emerald-400 font-bold">Перемог: ${r.wins}</span> • <span class="text-rose-400 font-bold">Зливів: ${r.losses}</span></div>
+        <div class="text-slate-400 whitespace-nowrap">Підпирав: <strong class="text-sky-300">${r.helps}</strong> • Підкидав: <strong class="text-orange-300">${r.sabotage}</strong></div>
       </div>
     </div>
   `).join("");
@@ -1455,8 +1463,39 @@ function handleRoomUpdate() {
   if (boardHash !== lastBoardStateHash) {
     lastBoardStateHash = boardHash;
     renderBoard();
-    if (editingCharId && !$("modal-editor").classList.contains("hidden")) {
-      renderEditor();
+  }
+
+  if (editingCharId && !$("modal-editor").classList.contains("hidden")) {
+    const editedChar = (roomData.characters || []).find((x) => x.id === editingCharId);
+    if (!editedChar) {
+      $("modal-editor").classList.add("hidden");
+      editingCharId = null;
+      lastEditorStateHash = "";
+    } else {
+      syncEditorNumbersOnly(editedChar);
+      const editorStructureHash = JSON.stringify({
+        id: editedChar.id,
+        name: editedChar.name,
+        ownerId: editedChar.ownerId,
+        level: editedChar.level,
+        sex: editedChar.sex,
+        races: editedChar.races,
+        halfBreed: editedChar.halfBreed,
+        classes: editedChar.classes,
+        superMunchkin: editedChar.superMunchkin,
+        curses: editedChar.curses,
+        avatar: editedChar.avatar,
+        color: editedChar.color,
+        winLevel: roomData.winLevel,
+        exp2: hasExp2(),
+        hostId: roomData.hostId,
+        pinnedCharId,
+        online: getOnlineClients()
+      });
+      if (editorStructureHash !== lastEditorStateHash) {
+        lastEditorStateHash = editorStructureHash;
+        renderEditor();
+      }
     }
   }
 }
@@ -1564,6 +1603,7 @@ function renderBoard() {
       if (!c) return;
       if (c.ownerId !== myClientId && !isHost()) return;
       editingCharId = cid;
+      lastEditorStateHash = "";
       $("ed-win-confirm-box").classList.add("hidden");
       renderEditor();
       $("modal-editor").classList.remove("hidden");
@@ -1572,6 +1612,96 @@ function renderBoard() {
 }
 
 // --- CHARACTER EDITOR ---
+function syncEditorNumbersOnly(c) {
+  if (!c || editingCharId !== c.id) return;
+  $("ed-lvl-val").textContent = c.level;
+  $("ed-gear-val").textContent = c.gear;
+  $("ed-total-power").textContent = c.level + c.gear;
+}
+
+function queueQuickStatDelta(cid, field, delta) {
+  if (!currentRoomCode || !roomData) return;
+  const maxLvl = roomData.winLevel || 10;
+  const capLvl = maxLvl - 1;
+
+  roomData.characters = (roomData.characters || []).map((c) => {
+    if (c.id !== cid) return c;
+    if (field === "gear") {
+      const nextGear = c.gear + delta;
+      syncEditorNumbersOnly({ ...c, gear: nextGear });
+      return { ...c, gear: nextGear };
+    }
+    if (field === "level") {
+      const nextLvl = Math.max(1, Math.min(capLvl, c.level + delta));
+      syncEditorNumbersOnly({ ...c, level: nextLvl });
+      return { ...c, level: nextLvl };
+    }
+    return c;
+  });
+
+  lastBoardStateHash = "";
+  renderBoard();
+
+  const cur = pendingCharDeltas.get(cid) || { level: 0, gear: 0 };
+  cur[field] = (cur[field] || 0) + delta;
+  pendingCharDeltas.set(cid, cur);
+
+  if (pendingFlushTimers.has(cid)) {
+    clearTimeout(pendingFlushTimers.get(cid));
+  }
+
+  const timer = setTimeout(async () => {
+    pendingFlushTimers.delete(cid);
+    const batch = pendingCharDeltas.get(cid);
+    pendingCharDeltas.delete(cid);
+    if (!batch || !currentRoomCode) return;
+
+    const ref = doc(db, "rooms", currentRoomCode);
+    const time = new Date(nowSynced()).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
+
+    try {
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) return;
+        const d = snap.data();
+        const winLimit = (d.winLevel || 10) - 1;
+        let charName = "";
+        let finalLvl = null;
+        let prevLvl = null;
+
+        const chars = (d.characters || []).map((c) => {
+          if (c.id !== cid) return c;
+          charName = c.name;
+          prevLvl = c.level;
+          const nextGear = c.gear + (batch.gear || 0);
+          const nextLvl = Math.max(1, Math.min(winLimit, c.level + (batch.level || 0)));
+          finalLvl = nextLvl;
+          return { ...c, gear: nextGear, level: nextLvl };
+        });
+
+        const patch = {
+          characters: chars,
+          serverPulseAt: serverTimestamp()
+        };
+
+        if (batch.level && charName && finalLvl !== null && prevLvl !== null && finalLvl !== prevLvl) {
+          const history = [...(d.history || [])];
+          const msg = finalLvl > prevLvl
+            ? `${charName} підняв рівень до ${finalLvl}`
+            : `${charName} втратив рівень (${finalLvl})`;
+          history.unshift({ time, text: msg });
+          if (history.length > HISTORY_LIMIT) history.length = HISTORY_LIMIT;
+          patch.history = history;
+        }
+
+        tx.update(ref, patch);
+      });
+    } catch (_) {}
+  }, 180);
+
+  pendingFlushTimers.set(cid, timer);
+}
+
 function renderEditor() {
   const c = (roomData.characters || []).find((x) => x.id === editingCharId);
   if (!c) return $("modal-editor").classList.add("hidden");
@@ -1584,7 +1714,9 @@ function renderEditor() {
   $("ed-total-power").textContent = c.level + c.gear;
   $("ed-lvl-val").textContent = c.level;
   $("ed-gear-val").textContent = c.gear;
-  $("ed-name-input").value = c.name;
+  if (document.activeElement !== $("ed-name-input")) {
+    $("ed-name-input").value = c.name;
+  }
   $("ed-avatar-preview").innerHTML = `<iconify-icon icon="${c.avatar || AVATARS[0]}" class="text-2xl" style="color: ${c.color || "#f59e0b"}"></iconify-icon>`;
 
   $("ed-pin-label").textContent = isPinned ? "Відкріпити від верху" : "Закріпити персонажа зверху";
@@ -1703,6 +1835,7 @@ $("ed-pin-btn").addEventListener("click", () => {
     showToast("Персонажа закріплено зверху!", "success");
   }
   lastBoardStateHash = "";
+  lastEditorStateHash = "";
   renderEditor();
   renderBoard();
 });
@@ -1736,12 +1869,16 @@ async function toggleClass(classId) {
 }
 
 $("ed-lvl-plus").addEventListener("click", () => {
-  const c = roomData.characters.find((x) => x.id === editingCharId);
-  const cap = (roomData.winLevel || 10) - 1;
-  if (c.level < cap) {
-    const nextLvl = c.level + 1;
-    updateChar(editingCharId, { level: nextLvl }, `${c.name} підняв рівень до ${nextLvl}`);
-  }
+  if (editingCharId) queueQuickStatDelta(editingCharId, "level", 1);
+});
+$("ed-lvl-minus").addEventListener("click", () => {
+  if (editingCharId) queueQuickStatDelta(editingCharId, "level", -1);
+});
+$("ed-gear-plus").addEventListener("click", () => {
+  if (editingCharId) queueQuickStatDelta(editingCharId, "gear", 1);
+});
+$("ed-gear-minus").addEventListener("click", () => {
+  if (editingCharId) queueQuickStatDelta(editingCharId, "gear", -1);
 });
 
 $("ed-win-lvl-btn").addEventListener("click", () => {
@@ -1767,18 +1904,6 @@ $("ed-win-confirm-yes").addEventListener("click", () => {
   );
 });
 
-$("ed-lvl-minus").addEventListener("click", () => {
-  const c = roomData.characters.find((x) => x.id === editingCharId);
-  if (c.level > 1) updateChar(editingCharId, { level: c.level - 1 }, `${c.name} втратив рівень (${c.level - 1})`);
-});
-$("ed-gear-plus").addEventListener("click", () => {
-  const c = roomData.characters.find((x) => x.id === editingCharId);
-  updateChar(editingCharId, { gear: c.gear + 1 });
-});
-$("ed-gear-minus").addEventListener("click", () => {
-  const c = roomData.characters.find((x) => x.id === editingCharId);
-  updateChar(editingCharId, { gear: c.gear - 1 });
-});
 $("ed-death-btn").addEventListener("click", async () => {
   const c = roomData.characters.find((x) => x.id === editingCharId);
   if (!c) return;
@@ -1858,6 +1983,7 @@ $("ed-delete-btn").addEventListener("click", async () => {
   });
   $("modal-editor").classList.add("hidden");
   editingCharId = null;
+  lastEditorStateHash = "";
 });
 
 // --- NEW CHARACTER MODAL ---
@@ -2176,12 +2302,24 @@ $("btn-exit-confirm").addEventListener("click", leaveRoomVoluntarily);
 // Close modals
 document.querySelectorAll(".modal-close").forEach((btn) => {
   btn.addEventListener("click", () => {
-    btn.closest(".modal-backdrop").classList.add("hidden");
+    const bd = btn.closest(".modal-backdrop");
+    if (!bd) return;
+    bd.classList.add("hidden");
+    if (bd.id === "modal-editor") {
+      editingCharId = null;
+      lastEditorStateHash = "";
+    }
   });
 });
 document.querySelectorAll(".modal-backdrop").forEach((bd) => {
   bd.addEventListener("click", (e) => {
-    if (e.target === bd) bd.classList.add("hidden");
+    if (e.target === bd) {
+      bd.classList.add("hidden");
+      if (bd.id === "modal-editor") {
+        editingCharId = null;
+        lastEditorStateHash = "";
+      }
+    }
   });
 });
 
