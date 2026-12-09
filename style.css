@@ -6,6 +6,14 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 .icon-glow-amber {
   filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.55));
 }
@@ -39,6 +47,9 @@ body {
 }
 .modal-backdrop.hidden {
   display: none;
+}
+#modal-stats.modal-backdrop {
+  z-index: 95;
 }
 
 .modal-card {
@@ -94,6 +105,30 @@ body {
   border-color: #f59e0b;
   background: rgba(245, 158, 11, 0.15);
   color: #fde68a;
+}
+
+/* INITIATIVE STRIP */
+.init-token {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.85rem;
+  background: #0b0f19;
+  border: 1px solid #1e293b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.65;
+  transform: scale(0.92);
+  transition: all 0.18s ease;
+}
+.init-token.active {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 1rem;
+  opacity: 1;
+  transform: scale(1.08);
+  background: #0f172a;
 }
 
 /* HORIZONTAL JAGGED LIGHTNING VS */
